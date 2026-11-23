@@ -50,6 +50,14 @@ export interface HeaderProps {
   onAddSnapshot: () => void;
   onAddCashFlow: () => void;
   onAddDividend: () => void;
+  onRefresh: () => void;
+}
+
+/** 主页（当前持仓等不受周期影响的模块）顶部操作栏 */
+export interface HomeHeaderProps {
+  maskNumbers: boolean;
+  onToggleMask: () => void;
+  onAddSnapshot: () => void;
   onEditHoldings: () => void;
   onRefresh: () => void;
 }

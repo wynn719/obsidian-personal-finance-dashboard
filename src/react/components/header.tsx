@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { Icon } from "../icon";
 import type { PeriodMode } from "../../period";
 import type { DashboardPeriodController } from "../hooks/use-dashboard-period";
-import type { HeaderProps } from "../types";
+import type { HeaderProps, HomeHeaderProps } from "../types";
 
 function PeriodSelect({
   value,
@@ -121,6 +121,28 @@ function PeriodFilter({ period }: { period: DashboardPeriodController }) {
   );
 }
 
+function MaskToggleButton({
+  maskNumbers,
+  onToggleMask,
+}: {
+  maskNumbers: boolean;
+  onToggleMask: () => void;
+}) {
+  return (
+    <button
+      className={`finance-btn${maskNumbers ? " finance-btn-active" : ""}`}
+      onClick={onToggleMask}
+      aria-label={maskNumbers ? "显示金额" : "隐藏金额"}
+      title={maskNumbers ? "显示金额" : "隐藏金额"}
+    >
+      <Icon name={maskNumbers ? "eye-off" : "eye"} />
+      <span className="finance-btn-label">
+        {t("dashboard.btn.maskNumbers")}
+      </span>
+    </button>
+  );
+}
+
 function ActionButton({
   icon,
   label,
@@ -152,7 +174,6 @@ export function Header({
   onAddSnapshot,
   onAddCashFlow,
   onAddDividend,
-  onEditHoldings,
   onRefresh,
 }: HeaderProps) {
   return (
@@ -161,19 +182,10 @@ export function Header({
       <div className="finance-header-row">
         <PeriodFilter period={period} />
         <div className="finance-actions">
-          <button
-            className={`finance-btn${
-              maskNumbers ? " finance-btn-active" : ""
-            }`}
-            onClick={onToggleMask}
-            aria-label={maskNumbers ? "显示金额" : "隐藏金额"}
-            title={maskNumbers ? "显示金额" : "隐藏金额"}
-          >
-            <Icon name={maskNumbers ? "eye-off" : "eye"} />
-            <span className="finance-btn-label">
-              {t("dashboard.btn.maskNumbers")}
-            </span>
-          </button>
+          <MaskToggleButton
+            maskNumbers={maskNumbers}
+            onToggleMask={onToggleMask}
+          />
           <ActionButton
             icon="bar-chart-3"
             label={t("dashboard.btn.addSnapshot")}
@@ -188,11 +200,6 @@ export function Header({
             icon="target"
             label={t("dashboard.btn.addDividend")}
             onClick={onAddDividend}
-          />
-          <ActionButton
-            icon="pie-chart"
-            label={t("dashboard.btn.editHoldings")}
-            onClick={onEditHoldings}
           />
           <ActionButton
             icon="refresh-cw"
@@ -219,6 +226,44 @@ export function Header({
             </span>
           </>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+
+/** 主页：不受统计周期影响的时点数据 + 当前持仓，只需要全局操作 */
+export function HomeHeader({
+  maskNumbers,
+  onToggleMask,
+  onAddSnapshot,
+  onEditHoldings,
+  onRefresh,
+}: HomeHeaderProps) {
+  return (
+    <div className="finance-header finance-home-header">
+      <div className="finance-header-row finance-home-header-row">
+        <div className="finance-actions">
+          <MaskToggleButton
+            maskNumbers={maskNumbers}
+            onToggleMask={onToggleMask}
+          />
+          <ActionButton
+            icon="bar-chart-3"
+            label={t("dashboard.btn.addSnapshot")}
+            onClick={onAddSnapshot}
+          />
+          <ActionButton
+            icon="pie-chart"
+            label={t("dashboard.btn.editHoldings")}
+            onClick={onEditHoldings}
+          />
+          <ActionButton
+            icon="refresh-cw"
+            label={t("dashboard.btn.refresh")}
+            onClick={onRefresh}
+          />
+        </div>
       </div>
     </div>
   );

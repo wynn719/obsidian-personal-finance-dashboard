@@ -605,6 +605,16 @@
   min-width: 0;
 }
 
+/* 主页：只承载不随统计周期变化的当前数据（当前持仓） */
+.finance-home-panel {
+  min-width: 0;
+  width: 100%;
+}
+
+.finance-home-header .finance-header-row {
+  justify-content: flex-end;
+}
+
 .finance-dashboard[data-layout="full"] .finance-shell-main {
   height: 100%;
   min-height: 0;
@@ -1960,6 +1970,27 @@
   font-weight: 500;
   color: var(--text-muted);
   letter-spacing: 0.02em;
+}
+
+.finance-hero-label .finance-section-meta {
+  margin-left: 6px;
+}
+
+/* 主页总资产卡：只有时点数据，不再套用 full 下的「hero + 四列指标带」双栏网格 */
+[data-layout="full"] .finance-hero.finance-hero-current {
+  display: block;
+}
+
+/* 资产配置周期指标带：独立卡片，去掉 hero 内部的分隔线/内边距 */
+.finance-period-metrics .finance-hero-strip {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+[data-layout="full"] .finance-period-metrics .finance-hero-strip {
+  padding-left: 0;
+  border-left: none;
 }
 
 .finance-hero-value {

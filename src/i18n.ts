@@ -11,6 +11,7 @@ interface TranslationStrings {
   "dashboard.btn.maskNumbers": string;
 
   // Page tabs
+  "tab.home": string;
   "tab.workbench": string;
   "tab.assets": string;
   "tab.navigation": string;
@@ -525,6 +526,7 @@ const en: TranslationStrings = {
   "dashboard.btn.maskNumbers": "Mask",
 
   // Page tabs
+  "tab.home": "Home",
   "tab.workbench": "Workbench",
   "tab.assets": "Allocation",
   "tab.navigation": "Main navigation",
@@ -1055,6 +1057,7 @@ const zh: TranslationStrings = {
   "dashboard.btn.maskNumbers": "隐藏金额",
 
   // Page tabs
+  "tab.home": "主页",
   "tab.workbench": "工作台",
   "tab.assets": "资产配置",
   "tab.navigation": "主导航",

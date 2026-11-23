@@ -15,10 +15,13 @@ import { HoldingsTreemapChart } from "./holdings-chart";
 import { useQuoteRefresh } from "./hooks/use-quote-refresh";
 import { LayoutProvider } from "./responsive";
 import { Masonry } from "./masonry";
-import { Header } from "./components/header";
+import { Header, HomeHeader } from "./components/header";
 import { SideNav } from "./components/side-nav";
 import { Tabs } from "./components/tabs";
-import { MetricCards } from "./components/metric-cards";
+import {
+  PeriodMetricsCard,
+  TotalAssetsCard,
+} from "./components/metric-cards";
 import { IndexSignalSection } from "./components/index-signal";
 import { DividendYieldSection } from "./components/dividend-yield";
 import { EtfPremiumSection } from "./components/etf-premium";
@@ -60,18 +63,19 @@ function ChartContainer({
   );
 }
 
-type FinanceTab = "workbench" | "assets";
+type FinanceTab = "home" | "workbench" | "assets";
 
 const TAB_STORAGE_KEY = "finance-dashboard:active-tab";
 
-/** 读取上次停留的 tab；读不到（首次 / 存储不可用）就落在工作台 */
+/** 读取上次停留的 tab；读不到（首次 / 存储不可用）就落在主页 */
 function readStoredTab(): FinanceTab {
   try {
-    return window.localStorage.getItem(TAB_STORAGE_KEY) === "assets"
-      ? "assets"
-      : "workbench";
+    const stored = window.localStorage.getItem(TAB_STORAGE_KEY);
+    return stored === "workbench" || stored === "assets" || stored === "home"
+      ? stored
+      : "home";
   } catch {
-    return "workbench";
+    return "home";
   }
 }
 
@@ -198,21 +202,32 @@ function FinanceAppContent({
   };
 
   // 派生数据（每次 store / 周期变化触发重渲染时重算）
-  // 时点数据取周期末最近一份快照；流量数据按周期区间汇总。
+  // 资产配置 tab 只保留按区间汇总的指标；时点数据已迁到主页。
   const metrics = calculator.getPeriodMetrics(range);
   const asOfMonth = metrics.asOfMonth;
-  const allocRows = asOfMonth
-    ? calculator.getAllocationRows(asOfMonth, settings.targetAllocations)
+
+  // 主页时点数据：全局最新快照，不跟随资产配置 tab 的周期。
+  const allSnapshots = store.getAllSnapshots();
+  const latestSnapshot = allSnapshots[allSnapshots.length - 1];
+  const homeMonth = latestSnapshot?.month ?? currentMonth;
+  const homeMetrics = calculator.getPeriodMetrics({
+    start: homeMonth,
+    end: homeMonth,
+  });
+  const homeAllocRows = homeMetrics.asOfMonth
+    ? calculator.getAllocationRows(
+        homeMetrics.asOfMonth,
+        settings.targetAllocations,
+      )
     : [];
+  const homeDefaultMonth = latestSnapshot?.month ?? currentMonth;
+
   const overviewRows = calculator.getMonthlyOverview(settings, range);
   const allCategories = calculator.getAllCategoriesForRange(range);
   const cashFlowData = calculator.getMonthlyCashFlowForRange(range);
   const totalAssetsData = calculator.getMonthlyTotalAssetsForRange(range);
   const { rows: dividendRows, grandTotal } =
     calculator.getDividendSummaryForRange(range);
-  const snapshot = asOfMonth
-    ? store.getSnapshotByMonth(asOfMonth)
-    : undefined;
   const cashFlowRecords = [...store.getCashFlowRecordsInRange(range)].sort(
     (a, b) => b.date.localeCompare(a.date),
   );
@@ -274,6 +289,7 @@ function FinanceAppContent({
   }, [activeForm, visibleAccScreen, closeForm, container]);
 
   const tabItems = [
+    { key: "home", label: t("tab.home"), icon: "home" },
     { key: "workbench", label: t("tab.workbench"), icon: "layout-grid" },
     { key: "assets", label: t("tab.assets"), icon: "pie-chart" },
   ];
@@ -309,6 +325,94 @@ function FinanceAppContent({
           onChange={(next) => changeTab(next as FinanceTab)}
           items={tabItems}
         />
+        {/* 主页：不随统计周期变化的时点数据 + 当前持仓 */}
+        {tab === "home" ? (
+          <div className="finance-tab-panel">
+            <div className="finance-home-panel">
+              <HomeHeader
+                maskNumbers={maskNumbers}
+                onToggleMask={() => setMaskNumbers((m) => !m)}
+                onAddSnapshot={() =>
+                  requestForm({
+                    kind: "snapshot",
+                    defaultMonth: homeDefaultMonth,
+                  })
+                }
+                onEditHoldings={() => requestForm({ kind: "holdings" })}
+                onRefresh={() => onRefreshData?.()}
+              />
+              <Masonry maxCols={3}>
+                <TotalAssetsCard
+                  metrics={homeMetrics}
+                  maskNumbers={maskNumbers}
+                />
+                <AssetAllocationTable
+                  rows={homeAllocRows}
+                  asOfMonth={homeMetrics.asOfMonth}
+                  maskNumbers={maskNumbers}
+                />
+                <ChartContainer
+                  icon="pie-chart"
+                  title={t("chart.assetDistribution")}
+                >
+                  <PieChart
+                    snapshot={latestSnapshot}
+                    maskNumbers={maskNumbers}
+                  />
+                </ChartContainer>
+                <div
+                  className="finance-section finance-chart-container finance-holdings-chart"
+                  data-span="2"
+                >
+                  <h2 className="finance-holdings-title">
+                    <span>
+                      <Icon name="pie-chart" /> {t("holdings.chartTitle")}
+                      <span className="finance-section-meta">
+                        {t("holdings.current")}
+                      </span>
+                    </span>
+                    {holdings.length > 0 ? (
+                      <button
+                        className={`finance-refresh-btn${
+                          refreshing ? " finance-btn-spinning" : ""
+                        }`}
+                        onClick={refreshQuotes}
+                        disabled={refreshing}
+                        title={t("holdings.btn.refreshQuotes")}
+                      >
+                        <Icon name="refresh-cw" />
+                      </button>
+                    ) : null}
+                  </h2>
+                  {holdings.length > 0 ? (
+                    <HoldingsTreemapChart
+                      holdings={holdings}
+                      total={holdingsTotal}
+                      maskNumbers={maskNumbers}
+                      onEditHolding={(holding) =>
+                        requestForm({ kind: "holding", holding })
+                      }
+                    />
+                  ) : (
+                    <div className="finance-holdings-empty">
+                      <p className="finance-empty">{t("holdings.empty")}</p>
+                      <button
+                        className="finance-btn finance-btn-cta finance-holdings-cta"
+                        onClick={() => requestForm({ kind: "holdings" })}
+                      >
+                        <Icon name="plus" />
+                        <span className="finance-btn-label">
+                          {t("holdings.btn.addHolding")}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </Masonry>
+            </div>
+          </div>
+        ) : null}
+
         {/* 工作台：市场信号瀑布流 + 建仓卡。
             常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
             点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
@@ -380,75 +484,19 @@ function FinanceAppContent({
                   defaultDate: defaultPeriodDate,
                 })
               }
-              onEditHoldings={() => requestForm({ kind: "holdings" })}
               onRefresh={() => onRefreshData?.()}
             />
 
-            {/* 桌面瀑布流：hero 占两栏，其余卡片按高度自动分配列；
+            {/* 桌面瀑布流：周期指标带占两栏，其余卡片按高度自动分配列；
                 两张宽表（月度总览 / 现金流）列数太多，放在瀑布流下方整行铺满。 */}
             <Masonry maxCols={3}>
-              <MetricCards metrics={metrics} maskNumbers={maskNumbers} />
-
-              <AssetAllocationTable
-                rows={allocRows}
-                asOfMonth={asOfMonth}
-                maskNumbers={maskNumbers}
-              />
+              <PeriodMetricsCard metrics={metrics} maskNumbers={maskNumbers} />
               <DividendSummaryTable
                 periodLabel={period.rangeLabel}
                 rows={dividendRows}
                 grandTotal={grandTotal}
                 maskNumbers={maskNumbers}
               />
-              <div className="finance-section finance-chart-container finance-holdings-chart">
-                <h2 className="finance-holdings-title">
-                  <span>
-                    <Icon name="pie-chart" /> {t("holdings.chartTitle")}
-                    <span className="finance-section-meta">
-                      {t("holdings.current")}
-                    </span>
-                  </span>
-                  {holdings.length > 0 ? (
-                    <button
-                      className={`finance-refresh-btn${
-                        refreshing ? " finance-btn-spinning" : ""
-                      }`}
-                      onClick={refreshQuotes}
-                      disabled={refreshing}
-                      title={t("holdings.btn.refreshQuotes")}
-                    >
-                      <Icon name="refresh-cw" />
-                    </button>
-                  ) : null}
-                </h2>
-                {holdings.length > 0 ? (
-                  <HoldingsTreemapChart
-                    holdings={holdings}
-                    total={holdingsTotal}
-                    maskNumbers={maskNumbers}
-                    onEditHolding={(holding) =>
-                      requestForm({ kind: "holding", holding })
-                    }
-                  />
-                ) : (
-                  <div className="finance-holdings-empty">
-                    <p className="finance-empty">{t("holdings.empty")}</p>
-                    <button
-                      className="finance-btn finance-btn-cta finance-holdings-cta"
-                      onClick={() => requestForm({ kind: "holdings" })}
-                    >
-                      <Icon name="plus" />
-                      <span className="finance-btn-label">
-                        {t("holdings.btn.addHolding")}
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <ChartContainer icon="pie-chart" title={t("chart.assetDistribution")}>
-                <PieChart snapshot={snapshot} maskNumbers={maskNumbers} />
-              </ChartContainer>
               <ChartContainer
                 icon="bar-chart-3"
                 title={t("chart.monthlyIncomeVsExpense")}

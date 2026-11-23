@@ -12,13 +12,13 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
 
 ## ✨ Features
 
-- 📊 **Dashboard Overview** — 6 key metric cards (total assets, MoM change, monthly income/expense/surplus, yearly dividends)
-- 🎯 **Asset Allocation Tracking** — Compare actual allocations vs target percentages, with deviation warnings (>10% highlighted); the whole Allocation tab supports period statistics by month, quarter, year to date, trailing 6 months, or a custom range
+- 📊 **Dashboard Overview** — Current total assets + MoM on Home; period income/expense/surplus/dividend metrics on Allocation
+- 🎯 **Asset Allocation Tracking** — Compare actual allocations vs target percentages, with deviation warnings (>10% highlighted); current allocation lives on the Home tab, while the Allocation tab aggregates flows by month, quarter, year to date, trailing 6 months, or a custom range
 - 📈 **Interactive Charts** — Doughnut chart for asset distribution + Bar/Line combo chart for monthly cash flow trends (powered by [Chart.js](https://www.chartjs.org/))
 - 📅 **Monthly Overview Table** — Track each month's category amounts, MoM% changes, salary income, and investment returns
 - 💸 **Cash Flow Management** — Record income and expenses with categories, filterable and paginated
 - 🏦 **Dividend Tracking** — Log dividend income by stock, with autocomplete and yearly summaries
-- 🗂️ **Stock Holdings Treemap** — Dashboard module with a treemap + details table for stock holdings; just enter a stock code (A-share / HK / US) + share count — names auto-fetch, one-click quote refresh computes market value (multi-currency, valued in CNY) and writes it back to the standalone `Misc.md` file
+- 🗂️ **Stock Holdings Treemap** — Home-tab module with a treemap + details table for stock holdings; just enter a stock code (A-share / HK / US) + share count — names auto-fetch, one-click quote refresh computes market value (multi-currency, valued in CNY) and writes it back to the standalone `Misc.md` file
 - 🧭 **Market Signal Modules** — Three independent, manually-refreshed modules (results cached to `Misc.md`):
   - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
   - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price
@@ -70,18 +70,19 @@ Every action is also available from the Command Palette:
 | `New Accumulation Plan` | Create a staged position-building plan |
 | `Refresh Finance Data` | Reload data files from disk |
 
-### Workbench & Allocation Tabs
+### Home, Workbench & Allocation Tabs
 
-The dashboard is split into two page-level tabs; the active one is remembered across reloads (localStorage). On large screens these become a fixed, full-height left icon rail (blue square active tile); only the right column scrolls. Compact / mobile keep the top text tab bar.
+The dashboard is split into three page-level tabs; the active one is remembered across reloads (localStorage). On large screens these become a fixed, full-height left icon rail (blue square active tile); only the right column scrolls. Compact / mobile keep the top text tab bar.
 
 | Tab | Contents |
 |-----|----------|
+| **Home** | Current total assets, allocation vs target, asset-distribution doughnut, stock holdings treemap + quote refresh (no period filtering) |
 | **Workbench** | Position tracker card + the three market-signal modules (MA250 strategy signal, high-dividend TTM, ETF premium) |
-| **Allocation** | Metric cards, allocation vs target, dividend summary, holdings treemap, three charts, monthly overview, cash-flow details |
+| **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details |
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
 
-The Allocation tab has one page-level statistics period: monthly (pick a month), quarterly (pick a quarter), year to date (pick a year), trailing 6 months (ending at the latest data month), or a custom range. Point-in-time modules (total assets, allocation table, asset-distribution doughnut) use the last snapshot inside the period; income, expenses, dividends, monthly overview, cash-flow details and the three charts filter or aggregate over the period. Month/quarter/year pickers span every loaded year, so the old standalone year selector is gone; new snapshots, income/expense records and dividends default to the period end. Stock holdings are live data and stay outside the period filter, labelled "Current holdings".
+The Allocation tab has one page-level statistics period: monthly (pick a month), quarterly (pick a quarter), year to date (pick a year), trailing 6 months (ending at the latest data month), or a custom range. It aggregates only range-based modules: income, expenses, surpluses, dividends, monthly overview, cash-flow details, and the monthly income/expense and total-assets charts. Point-in-time modules (total assets, allocation vs target, asset-distribution doughnut) live on the Home tab and always use the latest snapshot, independent of this period; stock holdings are live data there too, labelled "Current holdings". Month/quarter/year pickers span every loaded year, so the old standalone year selector is gone; new snapshots, income/expense records and dividends default to the period end.
 
 ### Position Tracker (分批建仓)
 
@@ -113,8 +114,8 @@ Budget validation is live: allocated, unallocated, and each stage's share are re
 
 ### Stock Holdings Module
 
-- The "Stock Holdings Treemap" section inside the allocation tab — no view switching needed
-- Use the **Edit Holdings** button in the dashboard header to open the holdings page; adding a holding only needs:
+- The "Stock Holdings Treemap" lives on the Home tab — no view switching needed
+- Use the **Edit Holdings** button in the Home header to open the holdings page; adding a holding only needs:
   - **Stock code**: A-share `600036` / HK `00700` / US `AAPL`
   - **Share count**: number of shares held
   - The stock name is fetched automatically from the quote API

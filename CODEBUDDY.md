@@ -71,16 +71,14 @@ Central persistence manager. Core design:
 
 ### View Layer — `src/views/dashboard-view.tsx`
 
-`FinanceDashboardView` extends `ItemView`. It is a thin shell: it clears `contentEl`, adds the `finance-dashboard` class and mounts the Preact app once via `createRoot` (`FinanceApp`). All rendering happens inside Preact components; the view also exposes `openForm(spec)` so command-palette entries can push a form into the same secondary-page stack. Sections rendered in order:
-1. **Header** — page-level statistics period selector (month / quarter / YTD / last 6 months / custom range, with a contextual month / quarter / year picker), the resulting range + as-of snapshot caption, and action buttons (mask toggle, add snapshot/cashflow/dividend, refresh)
-2. **Metric Cards** — 6-column grid of KPI cards
-3. **Asset Allocation Table** — With deviation warnings (>10% highlighted)
-4. **Charts** — Doughnut (asset distribution) + Bar+Line combo (monthly income vs expense vs net cash flow), using Chart.js
-5. **Monthly Overview Table** — Dynamic columns based on discovered asset categories
-6. **Dividend Summary** — Grouped by stock with grand total
-7. **Cash Flow Details** — Filterable (all/income/expense) with pagination (max 50)
+`FinanceDashboardView` extends `ItemView`. It is a thin shell: it clears `contentEl`, adds the `finance-dashboard` class and mounts the Preact app once via `createRoot` (`FinanceApp`). All rendering happens inside Preact components; the view also exposes `openForm(spec)` so command-palette entries can push a form into the same secondary-page stack.
 
-`FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification. On full layouts the Workbench / Allocation tabs become a fixed, full-height left icon rail (`SideNav`, blue square active tile); only the right main column scrolls. Compact / mobile keep the top text tab bar, and both are hidden while a secondary form page is open.
+`FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state (`home` / `workbench` / `assets`) and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification. On full layouts the three tabs become a fixed, full-height left icon rail (`SideNav`, blue square active tile); only the right main column scrolls. Compact / mobile keep the top text tab bar, and both are hidden while a secondary form page is open.
+
+Tab contents:
+1. **Home** — header actions (mask / add snapshot / edit holdings / refresh); latest-snapshot total assets + MoM, asset allocation vs target, asset-distribution doughnut, and the live stock holdings treemap. Always uses the latest snapshot, never the Allocation period.
+2. **Workbench** — accumulation tracker + the three market-signal modules.
+3. **Allocation** — page-level period selector (month / quarter / YTD / last 6 months / custom) with contextual picker and range caption; period income/expense/surplus/dividend strip, dividend summary, Bar+Line monthly cash-flow chart, monthly total-assets line chart, monthly overview table, and cash-flow details. Only range-based modules live here.
 
 Number masking: `maskNumbers` boolean toggles all financial values to `"***"`.
 

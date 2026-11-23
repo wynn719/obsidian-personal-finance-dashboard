@@ -576,6 +576,132 @@
   display: none;
 }
 
+/* ════════════════════════════════════════════════════════════
+   大屏左侧图标导航（工作台 / 资产配置）
+   ════════════════════════════════════════════════════════════ */
+.finance-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fd-space-4);
+  min-width: 0;
+}
+
+/* 大屏整体固定高度：左侧导航固定，只有右侧主内容在容器内上下滚动 */
+.finance-dashboard[data-layout="full"] {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.finance-dashboard[data-layout="full"] .finance-shell {
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.finance-shell-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.finance-dashboard[data-layout="full"] .finance-shell-main {
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 表单二级页也走右侧滚动容器；toolbar 保持在滚动区顶部 */
+.finance-dashboard[data-layout="full"] .finance-page-scroll {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.finance-side-nav {
+  display: none;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  /* 撑满内容高度，形成完整的左侧导航条 */
+  align-self: stretch;
+  gap: 6px;
+  padding: 6px;
+  box-sizing: border-box;
+  background: var(--background-primary);
+  border-radius: var(--fd-card-radius);
+  box-shadow: var(--fd-card-shadow);
+}
+
+[data-layout="full"] .finance-side-nav {
+  display: flex;
+}
+
+/* 大屏不再需要顶部文字 tab 条；compact / mobile 继续使用 */
+[data-layout="full"] .finance-tabs-top {
+  display: none;
+}
+
+.finance-side-nav .finance-side-nav-btn {
+  display: inline-flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--fd-transition-fast),
+    color var(--fd-transition-fast);
+}
+
+.finance-side-nav .finance-side-nav-btn:hover {
+  background: var(--fd-track);
+  color: var(--text-normal);
+}
+
+/* 高亮是 36×36 的实心蓝色方块；非高亮透明、中性灰 */
+.finance-side-nav .finance-side-nav-btn.is-active {
+  background: var(--fd-accent);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-side-nav .finance-side-nav-btn.is-active:hover {
+  background: var(--fd-accent-strong);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-side-nav .finance-side-nav-btn:focus-visible {
+  outline: 2px solid var(--fd-accent);
+  outline-offset: 2px;
+}
+
+.finance-side-nav .finance-side-nav-btn .finance-icon {
+  font-size: 20px;
+}
+
+.finance-side-nav .finance-side-nav-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.finance-side-nav-initial {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* 隐藏面板仍保留在 DOM 中：切回时不丢卡内的筛选 / 展开状态 */
 .finance-tab-panel[data-active="false"] {
   display: none;

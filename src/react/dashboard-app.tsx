@@ -16,6 +16,7 @@ import { useQuoteRefresh } from "./hooks/use-quote-refresh";
 import { LayoutProvider } from "./responsive";
 import { Masonry } from "./masonry";
 import { Header } from "./components/header";
+import { SideNav } from "./components/side-nav";
 import { Tabs } from "./components/tabs";
 import { MetricCards } from "./components/metric-cards";
 import { IndexSignalSection } from "./components/index-signal";
@@ -98,16 +99,28 @@ function FinanceAppContent({
   const scrollStackRef = useRef<number[]>([]);
   const scrollRestoreRef = useRef<number | null>(null);
   const prevFormLenRef = useRef(0);
+  // 大屏右侧滚动容器；表单页自己的滚动容器
+  const mainScrollRef = useRef<HTMLDivElement>(null);
+  const formScrollRef = useRef<HTMLDivElement>(null);
+
+  /** 当前真正持有滚动位置的元素：表单页 → 大屏右侧主区 → 根容器 */
+  const getActiveScroller = useCallback((): HTMLElement => {
+    if (container.dataset.layout === "full") {
+      if (formScrollRef.current) return formScrollRef.current;
+      if (mainScrollRef.current) return mainScrollRef.current;
+    }
+    return container;
+  }, [container]);
 
   // 全端统一的表单入口：不再按 mobile / desktop 分流。
   // 关键：scrollTop 必须在 setState 之前同步取。等 React 提交后再读，
   // 仪表盘已被二级页替换、容器高度变小，浏览器早就把 scrollTop 夹成 0 了。
   const requestForm = useCallback(
     (spec: FinanceFormSpec) => {
-      scrollStackRef.current.push(container.scrollTop);
+      scrollStackRef.current.push(getActiveScroller().scrollTop);
       setFormStack((prev) => [...prev, spec]);
     },
-    [container],
+    [getActiveScroller],
   );
 
   const closeForm = useCallback(() => {
@@ -125,6 +138,7 @@ function FinanceAppContent({
 
     if (len > prevLen) {
       container.scrollTop = 0;
+      if (formScrollRef.current) formScrollRef.current.scrollTop = 0;
       return;
     }
     if (len >= prevLen) return;
@@ -132,21 +146,22 @@ function FinanceAppContent({
     const top = scrollRestoreRef.current;
     scrollRestoreRef.current = null;
     if (top === null) return;
-    container.scrollTop = top;
+    const scroller = getActiveScroller();
+    scroller.scrollTop = top;
 
     // 图表 / masonry 可能在下一次绘制后才把高度补全；如果第一次被夹住，
     // 下一帧再补一次（deps 变化时 cleanup 会取消，不会跟新页面抢滚动）。
     const raf = window.requestAnimationFrame(() => {
       if (prevFormLenRef.current !== len) return;
       if (
-        Math.abs(container.scrollTop - top) > 1 &&
-        container.scrollHeight - container.clientHeight >= top
+        Math.abs(scroller.scrollTop - top) > 1 &&
+        scroller.scrollHeight - scroller.clientHeight >= top
       ) {
-        container.scrollTop = top;
+        scroller.scrollTop = top;
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [container, formStack.length]);
+  }, [container, formStack.length, getActiveScroller]);
 
   // 命令面板等外部入口通过 ItemView 注入的 handler 进入同一个栈
   useEffect(() => {
@@ -173,6 +188,8 @@ function FinanceAppContent({
 
   const changeTab = (next: FinanceTab) => {
     setTab(next);
+    // 大屏右侧是独立滚动容器：切 tab 回到顶部，避免落在上一页的中段
+    if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
     try {
       window.localStorage.setItem(TAB_STORAGE_KEY, next);
     } catch {
@@ -256,203 +273,217 @@ function FinanceAppContent({
     return () => doc.removeEventListener("keydown", onKeyDown, true);
   }, [activeForm, visibleAccScreen, closeForm, container]);
 
-  return (
-    <>
-      {/* 二级页打开时隐藏一级 tab 条：返回工具条就是这一页的导航，
-          避免在表单里误切 tab、返回时落错页面 */}
-      {activeForm ? null : (
-        <Tabs
-          value={tab}
-          onChange={(next) => changeTab(next as FinanceTab)}
-          items={[
-            { key: "workbench", label: t("tab.workbench"), icon: "layout-grid" },
-            { key: "assets", label: t("tab.assets"), icon: "pie-chart" },
-          ]}
-        />
-      )}
+  const tabItems = [
+    { key: "workbench", label: t("tab.workbench"), icon: "layout-grid" },
+    { key: "assets", label: t("tab.assets"), icon: "pie-chart" },
+  ];
 
-      {activeForm ? (
+  // 二级页打开时整页让给表单：返回工具条就是这一页的导航，避免误切 tab。
+  // 大屏下外层是固定高度的滚动容器，表单长页在右侧容器内滚动。
+  if (activeForm) {
+    return (
+      <div
+        key="finance-page-scroll"
+        className="finance-page-scroll"
+        ref={formScrollRef}
+      >
         <FormPage title={financeFormTitle(activeForm)} onBack={closeForm}>
           {renderFinanceForm(activeForm, formDeps, closeForm)}
         </FormPage>
-      ) : (
-        <>
-          {/* 工作台：市场信号瀑布流 + 建仓卡。
-              常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
-              点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
-          <div
-            className="finance-tab-panel"
-            data-active={tab === "workbench" && accScreen === null}
-          >
-            <Masonry maxCols={3}>
-              <AccumulationCard
-                store={accumulationStore}
-                maskNumbers={maskNumbers}
-                holdings={holdings}
-                fxReferenceRates={settings.fxReferenceRates}
-                onOpenAll={() => setAccScreen({ kind: "list" })}
-                onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
-                onCreate={() => requestForm({ kind: "accumulation-plan" })}
-              />
-              <IndexSignalSection store={store} />
-              <DividendYieldSection store={store} maskNumbers={maskNumbers} />
-              <EtfPremiumSection store={store} />
-            </Masonry>
-          </div>
+      </div>
+    );
+  }
 
-          {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
-              返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
-          {tab === "workbench" && accScreen !== null ? (
-            <AccumulationModule
+  return (
+    <div key="finance-shell" className="finance-shell">
+      <SideNav
+        value={tab}
+        onChange={(next) => changeTab(next as FinanceTab)}
+        items={tabItems}
+      />
+      <div className="finance-shell-main" ref={mainScrollRef}>
+        {/* 大屏用左侧图标导航；compact / mobile 回退到顶部文字 tab 条 */}
+        <Tabs
+          className="finance-tabs-top"
+          value={tab}
+          onChange={(next) => changeTab(next as FinanceTab)}
+          items={tabItems}
+        />
+        {/* 工作台：市场信号瀑布流 + 建仓卡。
+            常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
+            点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
+        <div
+          className="finance-tab-panel"
+          data-active={tab === "workbench" && accScreen === null}
+        >
+          <Masonry maxCols={3}>
+            <AccumulationCard
               store={accumulationStore}
-              screen={accScreen}
               maskNumbers={maskNumbers}
               holdings={holdings}
               fxReferenceRates={settings.fxReferenceRates}
-              onNavigate={setAccScreen}
-              onBack={() => setAccScreen(null)}
-              onEditPlan={(plan) => requestForm({ kind: "accumulation-plan", plan })}
-              onOpenTrade={(planId, trade) =>
-                requestForm({ kind: "accumulation-trade", planId, trade })
-              }
+              onOpenAll={() => setAccScreen({ kind: "list" })}
+              onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
               onCreate={() => requestForm({ kind: "accumulation-plan" })}
             />
-          ) : null}
+            <IndexSignalSection store={store} />
+            <DividendYieldSection store={store} maskNumbers={maskNumbers} />
+            <EtfPremiumSection store={store} />
+          </Masonry>
+        </div>
 
-          {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以
-              0 宽初始化，切回来未必能自动 resize，重建更稳妥。
-              周期选择器与数据操作按钮都属于这一页，一并放在面板内。 */}
-          {tab === "assets" ? (
-            <div className="finance-tab-panel">
-              <Header
-                period={period}
+        {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
+            返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
+        {tab === "workbench" && accScreen !== null ? (
+          <AccumulationModule
+            store={accumulationStore}
+            screen={accScreen}
+            maskNumbers={maskNumbers}
+            holdings={holdings}
+            fxReferenceRates={settings.fxReferenceRates}
+            onNavigate={setAccScreen}
+            onBack={() => setAccScreen(null)}
+            onEditPlan={(plan) => requestForm({ kind: "accumulation-plan", plan })}
+            onOpenTrade={(planId, trade) =>
+              requestForm({ kind: "accumulation-trade", planId, trade })
+            }
+            onCreate={() => requestForm({ kind: "accumulation-plan" })}
+          />
+        ) : null}
+
+        {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以
+            0 宽初始化，切回来未必能自动 resize，重建更稳妥。
+            周期选择器与数据操作按钮都属于这一页，一并放在面板内。 */}
+        {tab === "assets" ? (
+          <div className="finance-tab-panel">
+            <Header
+              period={period}
+              asOfMonth={asOfMonth}
+              maskNumbers={maskNumbers}
+              onToggleMask={() => setMaskNumbers((m) => !m)}
+              onAddSnapshot={() =>
+                requestForm({
+                  kind: "snapshot",
+                  defaultMonth: range.end,
+                })
+              }
+              onAddCashFlow={() =>
+                requestForm({
+                  kind: "cashflow",
+                  defaultType: "income",
+                  defaultDate: defaultPeriodDate,
+                })
+              }
+              onAddDividend={() =>
+                requestForm({
+                  kind: "dividend",
+                  defaultDate: defaultPeriodDate,
+                })
+              }
+              onEditHoldings={() => requestForm({ kind: "holdings" })}
+              onRefresh={() => onRefreshData?.()}
+            />
+
+            {/* 桌面瀑布流：hero 占两栏，其余卡片按高度自动分配列；
+                两张宽表（月度总览 / 现金流）列数太多，放在瀑布流下方整行铺满。 */}
+            <Masonry maxCols={3}>
+              <MetricCards metrics={metrics} maskNumbers={maskNumbers} />
+
+              <AssetAllocationTable
+                rows={allocRows}
                 asOfMonth={asOfMonth}
                 maskNumbers={maskNumbers}
-                onToggleMask={() => setMaskNumbers((m) => !m)}
-                onAddSnapshot={() =>
-                  requestForm({
-                    kind: "snapshot",
-                    defaultMonth: range.end,
-                  })
-                }
-                onAddCashFlow={() =>
-                  requestForm({
-                    kind: "cashflow",
-                    defaultType: "income",
-                    defaultDate: defaultPeriodDate,
-                  })
-                }
-                onAddDividend={() =>
-                  requestForm({
-                    kind: "dividend",
-                    defaultDate: defaultPeriodDate,
-                  })
-                }
-                onEditHoldings={() => requestForm({ kind: "holdings" })}
-                onRefresh={() => onRefreshData?.()}
               />
-
-              {/* 桌面瀑布流：hero 占两栏，其余卡片按高度自动分配列；
-                  两张宽表（月度总览 / 现金流）列数太多，放在瀑布流下方整行铺满。 */}
-              <Masonry maxCols={3}>
-                <MetricCards metrics={metrics} maskNumbers={maskNumbers} />
-
-                <AssetAllocationTable
-                  rows={allocRows}
-                  asOfMonth={asOfMonth}
-                  maskNumbers={maskNumbers}
-                />
-                <DividendSummaryTable
-                  periodLabel={period.rangeLabel}
-                  rows={dividendRows}
-                  grandTotal={grandTotal}
-                  maskNumbers={maskNumbers}
-                />
-                <div className="finance-section finance-chart-container finance-holdings-chart">
-                  <h2 className="finance-holdings-title">
-                    <span>
-                      <Icon name="pie-chart" /> {t("holdings.chartTitle")}
-                      <span className="finance-section-meta">
-                        {t("holdings.current")}
-                      </span>
+              <DividendSummaryTable
+                periodLabel={period.rangeLabel}
+                rows={dividendRows}
+                grandTotal={grandTotal}
+                maskNumbers={maskNumbers}
+              />
+              <div className="finance-section finance-chart-container finance-holdings-chart">
+                <h2 className="finance-holdings-title">
+                  <span>
+                    <Icon name="pie-chart" /> {t("holdings.chartTitle")}
+                    <span className="finance-section-meta">
+                      {t("holdings.current")}
                     </span>
-                    {holdings.length > 0 ? (
-                      <button
-                        className={`finance-refresh-btn${
-                          refreshing ? " finance-btn-spinning" : ""
-                        }`}
-                        onClick={refreshQuotes}
-                        disabled={refreshing}
-                        title={t("holdings.btn.refreshQuotes")}
-                      >
-                        <Icon name="refresh-cw" />
-                      </button>
-                    ) : null}
-                  </h2>
+                  </span>
                   {holdings.length > 0 ? (
-                    <HoldingsTreemapChart
-                      holdings={holdings}
-                      total={holdingsTotal}
-                      maskNumbers={maskNumbers}
-                      onEditHolding={(holding) =>
-                        requestForm({ kind: "holding", holding })
-                      }
-                    />
-                  ) : (
-                    <div className="finance-holdings-empty">
-                      <p className="finance-empty">{t("holdings.empty")}</p>
-                      <button
-                        className="finance-btn finance-btn-cta finance-holdings-cta"
-                        onClick={() => requestForm({ kind: "holdings" })}
-                      >
-                        <Icon name="plus" />
-                        <span className="finance-btn-label">
-                          {t("holdings.btn.addHolding")}
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <ChartContainer icon="pie-chart" title={t("chart.assetDistribution")}>
-                  <PieChart snapshot={snapshot} maskNumbers={maskNumbers} />
-                </ChartContainer>
-                <ChartContainer
-                  icon="bar-chart-3"
-                  title={t("chart.monthlyIncomeVsExpense")}
-                >
-                  <BarChart data={cashFlowData} maskNumbers={maskNumbers} />
-                </ChartContainer>
-                <ChartContainer
-                  icon="line-chart"
-                  title={t("chart.monthlyTotalAssets")}
-                >
-                  <TotalAssetsChart
-                    data={totalAssetsData}
+                    <button
+                      className={`finance-refresh-btn${
+                        refreshing ? " finance-btn-spinning" : ""
+                      }`}
+                      onClick={refreshQuotes}
+                      disabled={refreshing}
+                      title={t("holdings.btn.refreshQuotes")}
+                    >
+                      <Icon name="refresh-cw" />
+                    </button>
+                  ) : null}
+                </h2>
+                {holdings.length > 0 ? (
+                  <HoldingsTreemapChart
+                    holdings={holdings}
+                    total={holdingsTotal}
                     maskNumbers={maskNumbers}
+                    onEditHolding={(holding) =>
+                      requestForm({ kind: "holding", holding })
+                    }
                   />
-                </ChartContainer>
-              </Masonry>
+                ) : (
+                  <div className="finance-holdings-empty">
+                    <p className="finance-empty">{t("holdings.empty")}</p>
+                    <button
+                      className="finance-btn finance-btn-cta finance-holdings-cta"
+                      onClick={() => requestForm({ kind: "holdings" })}
+                    >
+                      <Icon name="plus" />
+                      <span className="finance-btn-label">
+                        {t("holdings.btn.addHolding")}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
 
-              <MonthlyOverviewTable
-                rows={overviewRows}
-                allCategories={allCategories}
-                maskNumbers={maskNumbers}
-                onEditMonth={handleEditMonth}
-                onDeleteMonth={handleDeleteMonth}
-              />
+              <ChartContainer icon="pie-chart" title={t("chart.assetDistribution")}>
+                <PieChart snapshot={snapshot} maskNumbers={maskNumbers} />
+              </ChartContainer>
+              <ChartContainer
+                icon="bar-chart-3"
+                title={t("chart.monthlyIncomeVsExpense")}
+              >
+                <BarChart data={cashFlowData} maskNumbers={maskNumbers} />
+              </ChartContainer>
+              <ChartContainer
+                icon="line-chart"
+                title={t("chart.monthlyTotalAssets")}
+              >
+                <TotalAssetsChart
+                  data={totalAssetsData}
+                  maskNumbers={maskNumbers}
+                />
+              </ChartContainer>
+            </Masonry>
 
-              <CashFlowDetailsTable
-                records={cashFlowRecords}
-                maskNumbers={maskNumbers}
-                onEdit={(record) => requestForm({ kind: "cashflow", record })}
-                onDelete={handleDeleteCashFlow}
-              />
-            </div>
-          ) : null}
-        </>
-      )}
-    </>
+            <MonthlyOverviewTable
+              rows={overviewRows}
+              allCategories={allCategories}
+              maskNumbers={maskNumbers}
+              onEditMonth={handleEditMonth}
+              onDeleteMonth={handleDeleteMonth}
+            />
+
+            <CashFlowDetailsTable
+              records={cashFlowRecords}
+              maskNumbers={maskNumbers}
+              onEdit={(record) => requestForm({ kind: "cashflow", record })}
+              onDelete={handleDeleteCashFlow}
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

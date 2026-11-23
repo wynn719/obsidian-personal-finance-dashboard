@@ -13,6 +13,7 @@ interface TranslationStrings {
   // Page tabs
   "tab.workbench": string;
   "tab.assets": string;
+  "tab.navigation": string;
 
   // Statistics period (whole assets tab)
   "period.label": string;
@@ -526,6 +527,7 @@ const en: TranslationStrings = {
   // Page tabs
   "tab.workbench": "Workbench",
   "tab.assets": "Allocation",
+  "tab.navigation": "Main navigation",
 
   // Statistics period (whole assets tab)
   "period.label": "Statistics period",
@@ -1055,6 +1057,7 @@ const zh: TranslationStrings = {
   // Page tabs
   "tab.workbench": "工作台",
   "tab.assets": "资产配置",
+  "tab.navigation": "主导航",
 
   // Statistics period (whole assets tab)
   "period.label": "统计周期",

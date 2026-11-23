@@ -72,7 +72,7 @@ Every action is also available from the Command Palette:
 
 ### Workbench & Allocation Tabs
 
-The dashboard is split into two page-level tabs; the active one is remembered across reloads (localStorage).
+The dashboard is split into two page-level tabs; the active one is remembered across reloads (localStorage). On large screens these become a fixed, full-height left icon rail (blue square active tile); only the right column scrolls. Compact / mobile keep the top text tab bar.
 
 | Tab | Contents |
 |-----|----------|

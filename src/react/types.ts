@@ -187,4 +187,6 @@ export interface TabsProps {
   value: string;
   onChange: (value: string) => void;
   items: TabItem[];
+  /** e.g. finance-tabs-top: hidden on full layouts in favour of the side nav */
+  className?: string;
 }

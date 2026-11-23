@@ -80,7 +80,7 @@ Central persistence manager. Core design:
 6. **Dividend Summary** — Grouped by stock with grand total
 7. **Cash Flow Details** — Filterable (all/income/expense) with pagination (max 50)
 
-`FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification.
+`FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification. On full layouts the Workbench / Allocation tabs become a fixed, full-height left icon rail (`SideNav`, blue square active tile); only the right main column scrolls. Compact / mobile keep the top text tab bar, and both are hidden while a secondary form page is open.
 
 Number masking: `maskNumbers` boolean toggles all financial values to `"***"`.
 

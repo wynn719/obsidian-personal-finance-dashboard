@@ -1,7 +1,6 @@
 import type { DataStore } from "../data-store";
 import type { FinanceCalculator } from "../calculator";
 import type { AccumulationStore } from "../accumulation/store";
-import type { AccumulationPlan, AccumulationTrade } from "../accumulation/types";
 import type {
   FinanceSettings,
   AssetSnapshot,
@@ -10,8 +9,10 @@ import type {
   StockHolding,
   HoldingCurrency,
 } from "../models";
+import type { FinanceFormSpec } from "./forms/form-registry";
+import type { DashboardPeriodController } from "./hooks/use-dashboard-period";
 import type {
-  DashboardMetrics,
+  PeriodDashboardMetrics,
   AllocationRow,
   MonthlyOverviewRow,
   MonthlyCashFlowRow,
@@ -26,27 +27,24 @@ export interface FinanceAppProps {
   store: DataStore;
   calculator: FinanceCalculator;
   settings: FinanceSettings;
-  onAddSnapshot: (() => void) | null;
-  onAddCashFlow: (() => void) | null;
-  onAddDividend: (() => void) | null;
-  onEditHoldings: (() => void) | null;
-  onEditSnapshot: ((s: AssetSnapshot) => void) | null;
-  onEditCashFlow: ((r: CashFlowRecord) => void) | null;
-  onEditDividend: ((r: DividendRecord) => void) | null;
-  onEditHolding: ((h: StockHolding) => void) | null;
+  /**
+   * 把「压入表单二级页」的能力注册给 ItemView。
+   * 命令面板等仪表盘外入口通过它把表单请求送进来；桌面端与移动端同一套。
+   */
+  onFormHandlerReady?:
+    | ((open: ((spec: FinanceFormSpec) => void) | null) => void)
+    | null;
   onRefreshData: (() => Promise<void>) | null;
   /** 分批建仓（Position Tracker） */
   accumulationStore: AccumulationStore;
-  onAddAccumulationPlan: (() => void) | null;
-  onEditAccumulationPlan: ((plan: AccumulationPlan) => void) | null;
-  onOpenAccumulationTrade: ((planId: string, trade?: AccumulationTrade) => void) | null;
 }
 
 // ===== Header =====
 export interface HeaderProps {
-  store: DataStore;
-  currentYear: string;
-  onYearChange: (year: string) => Promise<void>;
+  /** Page-level statistics period controlling the whole assets tab */
+  period: DashboardPeriodController;
+  /** Snapshot month used by point-in-time modules; null when none exists */
+  asOfMonth: string | null;
   maskNumbers: boolean;
   onToggleMask: () => void;
   onAddSnapshot: () => void;
@@ -58,13 +56,14 @@ export interface HeaderProps {
 
 // ===== MetricCards =====
 export interface MetricCardsProps {
-  metrics: DashboardMetrics;
+  metrics: PeriodDashboardMetrics;
   maskNumbers: boolean;
 }
 
 // ===== AssetAllocationTable =====
 export interface AssetAllocationTableProps {
   rows: AllocationRow[];
+  asOfMonth: string | null;
   maskNumbers: boolean;
 }
 
@@ -93,7 +92,7 @@ export interface MonthlyOverviewTableProps {
 
 // ===== DividendSummaryTable =====
 export interface DividendSummaryTableProps {
-  year: string;
+  periodLabel: string;
   rows: DividendSummaryRow[];
   grandTotal: number;
   maskNumbers: boolean;
@@ -112,6 +111,8 @@ export interface AssetSnapshotFormProps {
   store: DataStore;
   settings: FinanceSettings;
   existingSnapshot?: AssetSnapshot;
+  /** Default month for a new snapshot (the selected period's end) */
+  defaultMonth?: string;
   onClose: () => void;
 }
 export interface CashFlowFormProps {
@@ -119,11 +120,15 @@ export interface CashFlowFormProps {
   settings: FinanceSettings;
   defaultType: CashFlowRecord["type"];
   existingRecord?: CashFlowRecord;
+  /** Default date for a new record (the selected period's end) */
+  defaultDate?: string;
   onClose: () => void;
 }
 export interface DividendFormProps {
   store: DataStore;
   existingRecord?: DividendRecord;
+  /** Default date for a new record (the selected period's end) */
+  defaultDate?: string;
   onClose: () => void;
 }
 

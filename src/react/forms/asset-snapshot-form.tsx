@@ -15,10 +15,11 @@ export function AssetSnapshotForm({
   store,
   settings,
   existingSnapshot,
+  defaultMonth,
   onClose,
 }: AssetSnapshotFormProps) {
   const [month, setMonth] = useState(
-    existingSnapshot?.month ?? getCurrentMonth(),
+    existingSnapshot?.month ?? defaultMonth ?? getCurrentMonth(),
   );
   const [note, setNote] = useState(existingSnapshot?.note ?? "");
   const [categoryAmounts, setCategoryAmounts] = useState<Record<string, CatData>>(

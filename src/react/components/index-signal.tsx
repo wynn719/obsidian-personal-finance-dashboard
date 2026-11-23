@@ -43,7 +43,8 @@ export function IndexSignalSection({ store }: IndexSignalSectionProps) {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await refreshIndexSignal(store);
+      // 手动刷新连官网日线一起重拉：官网 T+1，缓存里可能还差当天这一行
+      await refreshIndexSignal(store, { forceHistory: true });
     } catch (e) {
       console.error("Finance Dashboard: index signal refresh failed", e);
       new Notice(t("market.refreshFailed"));
@@ -76,6 +77,15 @@ export function IndexSignalSection({ store }: IndexSignalSectionProps) {
               <span className="finance-signal-name">{name}</span>
             </span>
             {sub ? <span className="finance-signal-chip">{sub}</span> : null}
+            {signal.live ? (
+              <span
+                className="finance-signal-live"
+                title={t("signal.liveHint")}
+              >
+                <span className="finance-signal-live-dot" />
+                {t("signal.live")}
+              </span>
+            ) : null}
             <span className="finance-signal-spacer" />
             {wide ? (
               <span className="finance-quote-time">
@@ -105,6 +115,16 @@ export function IndexSignalSection({ store }: IndexSignalSectionProps) {
           <div className="finance-signal-foot">
             <span className="finance-signal-kv">
               {t("signal.col.close")} <b>{signal.close.toFixed(2)}</b>
+              {signal.live && signal.changePercent !== undefined ? (
+                <span
+                  className={`finance-signal-change ${
+                    signal.changePercent >= 0 ? "is-up" : "is-down"
+                  }`}
+                >
+                  {signal.changePercent > 0 ? "+" : ""}
+                  {signal.changePercent.toFixed(2)}%
+                </span>
+              ) : null}
             </span>
             <span className="finance-signal-kv">
               {t("signal.col.ma250")} <b>{signal.ma250.toFixed(2)}</b>

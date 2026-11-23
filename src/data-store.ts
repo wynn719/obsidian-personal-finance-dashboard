@@ -1,7 +1,6 @@
 import { Plugin, TFile, EventRef } from "obsidian";
 import {
   FinanceData,
-  EMPTY_FINANCE_DATA,
   AssetSnapshot,
   CashFlowRecord,
   DividendRecord,
@@ -15,6 +14,7 @@ import {
   EtfPremiumRow,
 } from "./models";
 import { generateId, roundAmount } from "./utils";
+import type { MonthRange } from "./period";
 
 const DEFAULT_DATA_FOLDER = "Finance";
 const DEFAULT_MISC_FILE_PATH = "Finance/Misc.md";
@@ -161,11 +161,6 @@ export class DataStore {
     );
   }
 
-  /** Set the current year's data */
-  private setData(data: FinanceData): void {
-    this.dataByYear.set(this.currentYear, data);
-  }
-
   // ============================================================
   // Lifecycle
   // ============================================================
@@ -210,6 +205,15 @@ export class DataStore {
   }
 
   async save(): Promise<void> {
+    await this.saveYear(this.currentYear);
+  }
+
+  /**
+   * Persist one year file without touching `currentYear`.
+   * Cross-year edits need this: the dashboard can show a 2025 period while
+   * the store's active year is still 2026.
+   */
+  private async saveYear(year: string): Promise<void> {
     this.isSaving = true;
     try {
       const adapter = this.plugin.app.vault.adapter;
@@ -219,14 +223,33 @@ export class DataStore {
         await adapter.mkdir(this.dataFolderPath);
       }
 
-      const filePath = this.getYearFilePath(this.currentYear);
-      const markdown = MarkdownSerializer.serialize(this.getData());
+      const data: FinanceData = this.dataByYear.get(year) ?? {
+        assetSnapshots: [],
+        cashFlowRecords: [],
+        dividendRecords: [],
+      };
+      const filePath = this.getYearFilePath(year);
+      const markdown = MarkdownSerializer.serialize(data);
       await adapter.write(filePath, markdown);
     } finally {
       setTimeout(() => {
         this.isSaving = false;
       }, 500);
     }
+  }
+
+  /** Get (and lazily create) the in-memory data bucket for a year */
+  private getDataForYear(year: string): FinanceData {
+    const existing = this.dataByYear.get(year);
+    if (existing) return existing;
+
+    const data: FinanceData = {
+      assetSnapshots: [],
+      cashFlowRecords: [],
+      dividendRecords: [],
+    };
+    this.dataByYear.set(year, data);
+    return data;
   }
 
   // ============================================================
@@ -260,9 +283,8 @@ export class DataStore {
               `Finance Dashboard: External change detected for ${year}, reloading…`,
             );
             await this.loadYear(year);
-            if (year === this.currentYear) {
-              this.notifyChange();
-            }
+            // The assets tab period can show any loaded year, not just currentYear
+            this.notifyChange();
           }
         }
       },
@@ -506,6 +528,25 @@ export class DataStore {
   }
 
   // ============================================================
+  // Cross-year reads (the dashboard period can span years)
+  // ============================================================
+
+  /** Every month that has a snapshot, cash-flow or dividend record */
+  getAvailableDataMonths(): string[] {
+    const months = new Set<string>();
+    this.dataByYear.forEach((data) => {
+      data.assetSnapshots.forEach((s) => months.add(s.month));
+      data.cashFlowRecords.forEach((r) =>
+        months.add(r.date.substring(0, 7)),
+      );
+      data.dividendRecords.forEach((r) =>
+        months.add(r.date.substring(0, 7)),
+      );
+    });
+    return Array.from(months).filter(Boolean).sort();
+  }
+
+  // ============================================================
   // Asset Snapshots
   // ============================================================
 
@@ -513,8 +554,19 @@ export class DataStore {
     return this.getData().assetSnapshots;
   }
 
+  /** Snapshot for a month, searching every loaded year file */
   getSnapshotByMonth(month: string): AssetSnapshot | undefined {
-    return this.getData().assetSnapshots.find((s) => s.month === month);
+    const current = this.getData().assetSnapshots.find(
+      (s) => s.month === month,
+    );
+    if (current) return current;
+
+    for (const [year, data] of this.dataByYear) {
+      if (year === this.currentYear) continue;
+      const found = data.assetSnapshots.find((s) => s.month === month);
+      if (found) return found;
+    }
+    return undefined;
   }
 
   getLatestSnapshot(): AssetSnapshot | undefined {
@@ -523,40 +575,78 @@ export class DataStore {
     return [...snapshots].sort((a, b) => b.month.localeCompare(a.month))[0];
   }
 
-  async addOrUpdateSnapshot(snapshot: AssetSnapshot): Promise<void> {
-    // Determine which year this snapshot belongs to
-    const year = snapshot.month.substring(0, 4);
-    const prevYear = this.currentYear;
+  /** Every snapshot across all loaded years, ascending */
+  getAllSnapshots(): AssetSnapshot[] {
+    const all: AssetSnapshot[] = [];
+    this.dataByYear.forEach((data) => {
+      all.push(...data.assetSnapshots);
+    });
+    return all.sort((a, b) => a.month.localeCompare(b.month));
+  }
 
-    // Switch to the target year for saving
-    if (year !== this.currentYear) {
-      await this.switchYear(year);
+  /** Snapshots inside an inclusive month range, ascending */
+  getSnapshotsInRange(range: MonthRange): AssetSnapshot[] {
+    return this.getAllSnapshots().filter(
+      (s) => s.month >= range.start && s.month <= range.end,
+    );
+  }
+
+  /** Snapshot immediately before `month` (across years) */
+  getPreviousSnapshotBefore(month: string): AssetSnapshot | undefined {
+    const earlier = this.getAllSnapshots().filter((s) => s.month < month);
+    return earlier.length > 0 ? earlier[earlier.length - 1] : undefined;
+  }
+
+  async addOrUpdateSnapshot(snapshot: AssetSnapshot): Promise<void> {
+    const targetYear = snapshot.month.substring(0, 4);
+    const yearsToSave = new Set<string>([targetYear]);
+
+    // Remove the old copy (same id) from every year, and any same-month entry
+    // in the target year. This makes editing a snapshot across months/years a
+    // move instead of leaving a duplicate behind.
+    for (const [year, data] of this.dataByYear) {
+      const before = data.assetSnapshots.length;
+      data.assetSnapshots = data.assetSnapshots.filter(
+        (s) =>
+          s.id !== snapshot.id &&
+          !(year === targetYear && s.month === snapshot.month),
+      );
+      if (
+        data.assetSnapshots.length !== before &&
+        year !== targetYear
+      ) {
+        yearsToSave.add(year);
+      }
     }
 
-    const data = this.getData();
-    const idx = data.assetSnapshots.findIndex(
+    const target = this.getDataForYear(targetYear);
+    const existingIndex = target.assetSnapshots.findIndex(
       (s) => s.month === snapshot.month,
     );
-    if (idx >= 0) {
-      data.assetSnapshots[idx] = snapshot;
+    if (existingIndex >= 0) {
+      target.assetSnapshots[existingIndex] = snapshot;
     } else {
-      data.assetSnapshots.push(snapshot);
+      target.assetSnapshots.push(snapshot);
     }
-    this.setData(data);
-    await this.save();
-    this.notifyChange();
 
-    // Switch back if needed
-    if (year !== prevYear) {
-      await this.switchYear(prevYear);
+    for (const year of yearsToSave) {
+      await this.saveYear(year);
     }
+    this.notifyChange();
   }
 
   async deleteSnapshot(month: string): Promise<void> {
-    const data = this.getData();
-    data.assetSnapshots = data.assetSnapshots.filter((s) => s.month !== month);
-    this.setData(data);
-    await this.save();
+    const year = month.substring(0, 4);
+    const data = this.dataByYear.get(year);
+    if (!data) return;
+
+    const before = data.assetSnapshots.length;
+    data.assetSnapshots = data.assetSnapshots.filter(
+      (s) => s.month !== month,
+    );
+    if (data.assetSnapshots.length === before) return;
+
+    await this.saveYear(year);
     this.notifyChange();
   }
 
@@ -568,59 +658,96 @@ export class DataStore {
     return this.getData().cashFlowRecords;
   }
 
+  /** Cash-flow records for a month, searching every loaded year file */
   getCashFlowByMonth(month: string): CashFlowRecord[] {
-    return this.getData().cashFlowRecords.filter((r) =>
-      r.date.startsWith(month),
-    );
+    const result: CashFlowRecord[] = [];
+    this.dataByYear.forEach((data) => {
+      result.push(
+        ...data.cashFlowRecords.filter((r) => r.date.startsWith(month)),
+      );
+    });
+    return result.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /** Every cash-flow record across all loaded years, ascending by date */
+  getAllCashFlowRecords(): CashFlowRecord[] {
+    const all: CashFlowRecord[] = [];
+    this.dataByYear.forEach((data) => {
+      all.push(...data.cashFlowRecords);
+    });
+    return all.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /** Cash-flow records inside an inclusive month range */
+  getCashFlowRecordsInRange(range: MonthRange): CashFlowRecord[] {
+    return this.getAllCashFlowRecords().filter((r) => {
+      const month = r.date.substring(0, 7);
+      return month >= range.start && month <= range.end;
+    });
   }
 
   async addCashFlow(record: CashFlowRecord): Promise<void> {
-    // Determine which year this record belongs to
     const year = record.date.substring(0, 4);
-    const prevYear = this.currentYear;
-
-    if (year !== this.currentYear) {
-      await this.switchYear(year);
-    }
-
-    const data = this.getData();
-    data.cashFlowRecords.push(record);
-    this.setData(data);
-    await this.save();
+    this.getDataForYear(year).cashFlowRecords.push(record);
+    await this.saveYear(year);
     this.notifyChange();
-
-    if (year !== prevYear) {
-      await this.switchYear(prevYear);
-    }
   }
 
   async updateCashFlow(record: CashFlowRecord): Promise<void> {
-    const data = this.getData();
-    const idx = data.cashFlowRecords.findIndex((r) => r.id === record.id);
-    if (idx >= 0) {
-      data.cashFlowRecords[idx] = record;
-      this.setData(data);
-      await this.save();
-      this.notifyChange();
+    const oldYear = this.findCashFlowYear(record.id);
+    const targetYear = record.date.substring(0, 4);
+    const yearsToSave = new Set<string>([targetYear]);
+
+    if (oldYear) {
+      const oldData = this.dataByYear.get(oldYear);
+      if (oldData) {
+        oldData.cashFlowRecords = oldData.cashFlowRecords.filter(
+          (r) => r.id !== record.id,
+        );
+        if (oldYear !== targetYear) yearsToSave.add(oldYear);
+      }
     }
+
+    this.getDataForYear(targetYear).cashFlowRecords.push(record);
+    for (const year of yearsToSave) {
+      await this.saveYear(year);
+    }
+    this.notifyChange();
   }
 
   async deleteCashFlow(id: string): Promise<void> {
-    const data = this.getData();
-    data.cashFlowRecords = data.cashFlowRecords.filter((r) => r.id !== id);
-    this.setData(data);
-    await this.save();
+    const year = this.findCashFlowYear(id);
+    if (!year) return;
+
+    const data = this.dataByYear.get(year);
+    if (!data) return;
+    data.cashFlowRecords = data.cashFlowRecords.filter(
+      (r) => r.id !== id,
+    );
+    await this.saveYear(year);
     this.notifyChange();
   }
 
   async deleteCashFlowByMonth(month: string): Promise<void> {
-    const data = this.getData();
+    const year = month.substring(0, 4);
+    const data = this.dataByYear.get(year);
+    if (!data) return;
+
+    const before = data.cashFlowRecords.length;
     data.cashFlowRecords = data.cashFlowRecords.filter(
       (r) => !r.date.startsWith(month),
     );
-    this.setData(data);
-    await this.save();
+    if (data.cashFlowRecords.length === before) return;
+
+    await this.saveYear(year);
     this.notifyChange();
+  }
+
+  private findCashFlowYear(id: string): string | null {
+    for (const [year, data] of this.dataByYear) {
+      if (data.cashFlowRecords.some((r) => r.id === id)) return year;
+    }
+    return null;
   }
 
   // ============================================================
@@ -645,42 +772,70 @@ export class DataStore {
     return [];
   }
 
+  /** Every dividend record across all loaded years, ascending by date */
+  getAllDividendRecords(): DividendRecord[] {
+    const all: DividendRecord[] = [];
+    this.dataByYear.forEach((data) => {
+      all.push(...data.dividendRecords);
+    });
+    return all.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /** Dividend records inside an inclusive month range */
+  getDividendRecordsInRange(range: MonthRange): DividendRecord[] {
+    return this.getAllDividendRecords().filter((r) => {
+      const month = r.date.substring(0, 7);
+      return month >= range.start && month <= range.end;
+    });
+  }
+
   async addDividend(record: DividendRecord): Promise<void> {
     const year = record.date.substring(0, 4);
-    const prevYear = this.currentYear;
-
-    if (year !== this.currentYear) {
-      await this.switchYear(year);
-    }
-
-    const data = this.getData();
-    data.dividendRecords.push(record);
-    this.setData(data);
-    await this.save();
+    this.getDataForYear(year).dividendRecords.push(record);
+    await this.saveYear(year);
     this.notifyChange();
-
-    if (year !== prevYear) {
-      await this.switchYear(prevYear);
-    }
   }
 
   async updateDividend(record: DividendRecord): Promise<void> {
-    const data = this.getData();
-    const idx = data.dividendRecords.findIndex((r) => r.id === record.id);
-    if (idx >= 0) {
-      data.dividendRecords[idx] = record;
-      this.setData(data);
-      await this.save();
-      this.notifyChange();
+    const oldYear = this.findDividendYear(record.id);
+    const targetYear = record.date.substring(0, 4);
+    const yearsToSave = new Set<string>([targetYear]);
+
+    if (oldYear) {
+      const oldData = this.dataByYear.get(oldYear);
+      if (oldData) {
+        oldData.dividendRecords = oldData.dividendRecords.filter(
+          (r) => r.id !== record.id,
+        );
+        if (oldYear !== targetYear) yearsToSave.add(oldYear);
+      }
     }
+
+    this.getDataForYear(targetYear).dividendRecords.push(record);
+    for (const year of yearsToSave) {
+      await this.saveYear(year);
+    }
+    this.notifyChange();
   }
 
   async deleteDividend(id: string): Promise<void> {
-    const data = this.getData();
-    data.dividendRecords = data.dividendRecords.filter((r) => r.id !== id);
-    this.setData(data);
-    await this.save();
+    const year = this.findDividendYear(id);
+    if (!year) return;
+
+    const data = this.dataByYear.get(year);
+    if (!data) return;
+    data.dividendRecords = data.dividendRecords.filter(
+      (r) => r.id !== id,
+    );
+    await this.saveYear(year);
     this.notifyChange();
+  }
+
+  private findDividendYear(id: string): string | null {
+    for (const [year, data] of this.dataByYear) {
+      if (data.dividendRecords.some((r) => r.id === id)) return year;
+    }
+    return null;
   }
 }
 
@@ -1137,7 +1292,8 @@ function parseHoldingRows(lines: string[]): StockHolding[] {
 function parseIndexSignalRows(lines: string[]): IndexSignal | null {
   const rows = extractTableRows(lines);
   if (rows.length === 0) return null;
-  // IndexCode | Name | TradeDate | Close | MA250 | Deviation% | Zone | UpdatedAt
+  // IndexCode | Name | TradeDate | Close | MA250 | Deviation% | Zone | UpdatedAt | Live | Change%
+  // Live / Change% 是盘中实时价的附加列；老文件只有前 8 列，读不到就按非实时处理。
   const cells = rows[0];
   if (cells.length < 8) return null;
   const indexCode = cells[0].trim();
@@ -1149,6 +1305,8 @@ function parseIndexSignalRows(lines: string[]): IndexSignal | null {
   if (!Number.isFinite(close) || !Number.isFinite(ma250)) return null;
   if (!["buy", "hold", "sell", "overheat"].includes(zone)) return null;
   const deviation = roundAmount(parseFloat(cells[5]));
+  const live = cells.length >= 10 && cells[8].trim() === "1";
+  const changePercent = cells.length >= 10 ? parseFloat(cells[9]) : NaN;
   return {
     indexCode,
     indexName: cells[1].trim(),
@@ -1158,6 +1316,10 @@ function parseIndexSignalRows(lines: string[]): IndexSignal | null {
     deviation: Number.isFinite(deviation) ? deviation : 0,
     zone,
     updatedAt: cells[7].trim(),
+    ...(live ? { live: true } : {}),
+    ...(Number.isFinite(changePercent)
+      ? { changePercent: roundAmount(changePercent) }
+      : {}),
   };
 }
 
@@ -1284,13 +1446,13 @@ export class MiscMarkdownSerializer {
       const s = data.indexSignal;
       parts.push("# Index Signal\n");
       parts.push(
-        "| IndexCode | Name | TradeDate | Close | MA250 | Deviation% | Zone | UpdatedAt |",
+        "| IndexCode | Name | TradeDate | Close | MA250 | Deviation% | Zone | UpdatedAt | Live | Change% |",
       );
       parts.push(
-        "|-----------|------|-----------|-------|-------|------------|------|-----------|",
+        "|-----------|------|-----------|-------|-------|------------|------|-----------|------|---------|",
       );
       parts.push(
-        `| ${s.indexCode} | ${s.indexName} | ${s.tradeDate} | ${s.close} | ${s.ma250} | ${s.deviation} | ${s.zone} | ${s.updatedAt} |`,
+        `| ${s.indexCode} | ${s.indexName} | ${s.tradeDate} | ${s.close} | ${s.ma250} | ${s.deviation} | ${s.zone} | ${s.updatedAt} | ${s.live ? 1 : 0} | ${s.changePercent ?? ""} |`,
       );
       parts.push("");
     }

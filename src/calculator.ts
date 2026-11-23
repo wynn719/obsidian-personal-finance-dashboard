@@ -1,18 +1,28 @@
 import { DataStore } from "./data-store";
-import { AssetSnapshot, FinanceSettings, TargetAllocation } from "./models";
+import { FinanceSettings, TargetAllocation } from "./models";
+import {
+  listMonths,
+  normalizeRange,
+  type MonthRange,
+} from "./period";
 
 // ============================================================
 // Computed result types
 // ============================================================
 
-export interface DashboardMetrics {
+export interface PeriodDashboardMetrics {
+  /** Latest known total at/before the period end */
   totalAssets: number;
-  momChange: number; // month-over-month absolute change
-  momPercent: number; // month-over-month percentage
-  monthlyIncome: number;
-  monthlyExpense: number;
-  monthlySurplus: number;
-  yearlyDividends: number;
+  /** Period-end snapshot vs the snapshot immediately before it */
+  momChange: number;
+  momPercent: number;
+  /** Income / expense / dividends summed inside the period */
+  periodIncome: number;
+  periodExpense: number;
+  periodSurplus: number;
+  periodDividends: number;
+  /** Snapshot month used for point-in-time values; null when none exists */
+  asOfMonth: string | null;
 }
 
 export interface AllocationRow {
@@ -66,52 +76,59 @@ export class FinanceCalculator {
   }
 
   // ----------------------------------------------------------
-  // Dashboard top-level metrics
+  // Dashboard top-level metrics (period-aware)
   // ----------------------------------------------------------
 
-  getDashboardMetrics(currentMonth: string): DashboardMetrics {
-    const currentSnapshot = this.store.getSnapshotByMonth(currentMonth);
-    const prevMonth = this.getPreviousMonth(currentMonth);
-    const prevSnapshot = this.store.getSnapshotByMonth(prevMonth);
+  getPeriodMetrics(range: MonthRange): PeriodDashboardMetrics {
+    const normalized = normalizeRange(range);
 
-    const totalAssets = currentSnapshot?.totalAssets ?? 0;
+    // Point-in-time values: the last snapshot inside the period. Do not fall
+    // back to an older period — a historical range without snapshots must not
+    // show today's allocation.
+    const snapshots = this.store.getSnapshotsInRange(normalized);
+    const endSnapshot = snapshots[snapshots.length - 1];
+    const prevSnapshot = endSnapshot
+      ? this.store.getPreviousSnapshotBefore(endSnapshot.month)
+      : undefined;
+
+    const totalAssets = endSnapshot?.totalAssets ?? 0;
     const prevTotal = prevSnapshot?.totalAssets ?? 0;
     const momChange = totalAssets - prevTotal;
     const momPercent = prevTotal !== 0 ? (momChange / prevTotal) * 100 : 0;
 
-    const cashFlows = this.store.getCashFlowByMonth(currentMonth);
-    const monthlyIncome = cashFlows
+    // Flow values: every record inside the period.
+    const cashFlows = this.store.getCashFlowRecordsInRange(normalized);
+    const periodIncome = cashFlows
       .filter((r) => r.type === "income")
       .reduce((sum, r) => sum + r.amount, 0);
-    const monthlyExpense = cashFlows
+    const periodExpense = cashFlows
       .filter((r) => r.type === "expense")
       .reduce((sum, r) => sum + r.amount, 0);
-
-    const year = currentMonth.substring(0, 4);
-    const yearlyDividends = this.store
-      .getDividendsByYear(year)
+    const periodDividends = this.store
+      .getDividendRecordsInRange(normalized)
       .reduce((sum, r) => sum + r.amount, 0);
 
     return {
       totalAssets,
       momChange,
       momPercent,
-      monthlyIncome,
-      monthlyExpense,
-      monthlySurplus: monthlyIncome - monthlyExpense,
-      yearlyDividends,
+      periodIncome,
+      periodExpense,
+      periodSurplus: periodIncome - periodExpense,
+      periodDividends,
+      asOfMonth: endSnapshot?.month ?? null,
     };
   }
 
   // ----------------------------------------------------------
-  // Asset allocation table
+  // Asset allocation table (period-end snapshot)
   // ----------------------------------------------------------
 
   getAllocationRows(
-    currentMonth: string,
+    month: string,
     targets: TargetAllocation[],
   ): AllocationRow[] {
-    const snapshot = this.store.getSnapshotByMonth(currentMonth);
+    const snapshot = this.store.getSnapshotByMonth(month);
     if (!snapshot) return [];
 
     const total = snapshot.totalAssets;
@@ -140,12 +157,23 @@ export class FinanceCalculator {
   }
 
   // ----------------------------------------------------------
-  // Monthly overview table
+  // Monthly overview table (snapshots inside the period)
   // ----------------------------------------------------------
 
-  getMonthlyOverview(settings?: FinanceSettings): MonthlyOverviewRow[] {
-    const snapshots = [...this.store.getSnapshots()].sort((a, b) =>
-      a.month.localeCompare(b.month),
+  getMonthlyOverview(
+    settings: FinanceSettings | undefined,
+    range: MonthRange,
+  ): MonthlyOverviewRow[] {
+    const normalized = normalizeRange(range);
+    const allSnapshots = this.store
+      .getAllSnapshots()
+      .sort((a, b) => a.month.localeCompare(b.month));
+    const snapshots = allSnapshots.filter(
+      (s) => s.month >= normalized.start && s.month <= normalized.end,
+    );
+    // Baseline for the first visible row's MoM / investment return.
+    const baseline = allSnapshots.filter(
+      (s) => s.month < normalized.start,
     );
 
     // Use the first income category as "salary" category, fallback to "工资"
@@ -160,7 +188,8 @@ export class FinanceCalculator {
         .filter((r) => r.type === "income" && r.category !== salaryCategory)
         .reduce((sum, r) => sum + r.amount, 0);
 
-      const prevSnapshot = idx > 0 ? snapshots[idx - 1] : null;
+      const prevSnapshot =
+        idx > 0 ? snapshots[idx - 1] : baseline[baseline.length - 1];
       const prevTotal = prevSnapshot?.totalAssets ?? null;
 
       const totalExpense = cashFlows
@@ -197,17 +226,12 @@ export class FinanceCalculator {
   }
 
   // ----------------------------------------------------------
-  // Monthly cash flow for chart (from January of current year)
+  // Monthly cash flow for chart (every month in the period)
   // ----------------------------------------------------------
 
-  getMonthlyCashFlow(year?: string): MonthlyCashFlowRow[] {
-    const yearStr = year ?? this.store.getCurrentYear();
-    let result: MonthlyCashFlowRow[] = [];
-
-    for (let m = 1; m <= 12; m++) {
-      const month = `${yearStr}-${String(m).padStart(2, "0")}`;
+  getMonthlyCashFlowForRange(range: MonthRange): MonthlyCashFlowRow[] {
+    return listMonths(normalizeRange(range)).map((month) => {
       const records = this.store.getCashFlowByMonth(month);
-
       const income = records
         .filter((r) => r.type === "income")
         .reduce((sum, r) => sum + r.amount, 0);
@@ -215,114 +239,36 @@ export class FinanceCalculator {
         .filter((r) => r.type === "expense")
         .reduce((sum, r) => sum + r.amount, 0);
 
-      result.push({ month, income, expense, netCashFlow: income - expense });
-    }
-
-    // Remove trailing months with no data (future months)
-    while (
-      result.length > 0 &&
-      result[result.length - 1].income === 0 &&
-      result[result.length - 1].expense === 0
-    ) {
-      result.pop();
-    }
-
-    // If still empty, fall back to all months that have data
-    if (result.length === 0) {
-      const allRecords = this.store.getCashFlowRecords();
-      if (allRecords.length > 0) {
-        const monthSet = new Set<string>();
-        allRecords.forEach((r) => monthSet.add(r.date.substring(0, 7)));
-        const sortedMonths = Array.from(monthSet).sort();
-        const firstMonth = sortedMonths[0];
-        const lastMonth = sortedMonths[sortedMonths.length - 1];
-
-        const rangeMonths: string[] = [];
-        const [startY, startM] = firstMonth.split("-").map(Number);
-        const [endY, endM] = lastMonth.split("-").map(Number);
-        let cy = startY, cm = startM;
-        while (cy < endY || (cy === endY && cm <= endM)) {
-          rangeMonths.push(`${cy}-${String(cm).padStart(2, "0")}`);
-          cm++;
-          if (cm > 12) {
-            cm = 1;
-            cy++;
-          }
-        }
-
-        result = rangeMonths.map((month) => {
-          const records = this.store.getCashFlowByMonth(month);
-          const income = records
-            .filter((r) => r.type === "income")
-            .reduce((sum, r) => sum + r.amount, 0);
-          const expense = records
-            .filter((r) => r.type === "expense")
-            .reduce((sum, r) => sum + r.amount, 0);
-          return { month, income, expense, netCashFlow: income - expense };
-        });
-      }
-    }
-
-    return result;
+      return { month, income, expense, netCashFlow: income - expense };
+    });
   }
 
   // ----------------------------------------------------------
-  // Monthly total assets for chart (from January of current year)
+  // Monthly total assets for chart (snapshots inside the period)
   // ----------------------------------------------------------
 
-  getMonthlyTotalAssets(year?: string): MonthlyTotalAssetsRow[] {
-    const snapshots = this.store.getSnapshots();
-    const snapshotsMap = new Map(snapshots.map((s) => [s.month, s.totalAssets]));
-    const yearStr = year ?? this.store.getCurrentYear();
-    let result: MonthlyTotalAssetsRow[] = [];
-
-    for (let m = 1; m <= 12; m++) {
-      const month = `${yearStr}-${String(m).padStart(2, "0")}`;
-      result.push({ month, totalAssets: snapshotsMap.get(month) ?? 0 });
-    }
-
-    // Remove trailing months with no data (future months)
-    while (result.length > 0 && result[result.length - 1].totalAssets === 0) {
-      result.pop();
-    }
-
-    // If still empty, fall back to all months that have data
-    if (result.length === 0 && snapshots.length > 0) {
-      const sortedMonths = snapshots.map((s) => s.month).sort();
-      const firstMonth = sortedMonths[0];
-      const lastMonth = sortedMonths[sortedMonths.length - 1];
-
-      const rangeMonths: string[] = [];
-      const [startY, startM] = firstMonth.split("-").map(Number);
-      const [endY, endM] = lastMonth.split("-").map(Number);
-      let cy = startY, cm = startM;
-      while (cy < endY || (cy === endY && cm <= endM)) {
-        rangeMonths.push(`${cy}-${String(cm).padStart(2, "0")}`);
-        cm++;
-        if (cm > 12) {
-          cm = 1;
-          cy++;
-        }
-      }
-
-      result = rangeMonths.map((month) => ({
-        month,
-        totalAssets: snapshotsMap.get(month) ?? 0,
-      }));
-    }
-
-    return result;
+  getMonthlyTotalAssetsForRange(
+    range: MonthRange,
+  ): MonthlyTotalAssetsRow[] {
+    return this.store.getSnapshotsInRange(normalizeRange(range)).map(
+      (snapshot) => ({
+        month: snapshot.month,
+        totalAssets: snapshot.totalAssets,
+      }),
+    );
   }
 
   // ----------------------------------------------------------
-  // Dividend summary
+  // Dividend summary (records inside the period)
   // ----------------------------------------------------------
 
-  getDividendSummary(year: string): {
+  getDividendSummaryForRange(range: MonthRange): {
     rows: DividendSummaryRow[];
     grandTotal: number;
   } {
-    const records = this.store.getDividendsByYear(year);
+    const records = this.store.getDividendRecordsInRange(
+      normalizeRange(range),
+    );
     const grouped = new Map<string, number[]>();
 
     records.forEach((r) => {
@@ -348,29 +294,14 @@ export class FinanceCalculator {
   // Helpers
   // ----------------------------------------------------------
 
-  private getPreviousMonth(month: string): string {
-    const [y, m] = month.split("-").map(Number);
-    const d = new Date(y, m - 2, 1); // m-1 is current, m-2 is previous
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  }
-
-  /** Get all unique asset categories across all snapshots */
-  getAllCategories(): string[] {
+  /** Unique asset categories across the snapshots inside the period */
+  getAllCategoriesForRange(range: MonthRange): string[] {
     const cats = new Set<string>();
-    this.store.getSnapshots().forEach((s) => {
-      s.categories.forEach((c) => cats.add(c.category));
-    });
+    this.store
+      .getSnapshotsInRange(normalizeRange(range))
+      .forEach((snapshot) => {
+        snapshot.categories.forEach((cat) => cats.add(cat.category));
+      });
     return Array.from(cats);
-  }
-
-  /** Get current month string in YYYY-MM format */
-  static getCurrentMonth(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  }
-
-  /** Get current year string */
-  static getCurrentYear(): string {
-    return String(new Date().getFullYear());
   }
 }

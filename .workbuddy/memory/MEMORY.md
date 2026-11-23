@@ -44,7 +44,7 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 ## 市场信号：三个 service 的硬口径
 - `src/market-refresh.ts` 是四项远程数据的唯一入口（年线 / TTM / ETF / 持仓行情），`FinanceApp` 挂载时 `autoRefreshAll(store)`。四步**串行**（避免并发写 Misc.md 互相覆盖），单项失败只 `console.error`。`AUTO_REFRESH_MIN_INTERVAL = 5min` 去重
 - 卡片刷新按钮保留（强制刷新），但组件与 `useQuoteRefresh` 都改调 market-refresh 的 helper，**不要再在组件里直接调 service 的 fetch**
-- 年线信号：中证官网 index-perf；MA250/偏离度端上算；buy<0 / hold 0–3 / sell 3–6 / overheat>6；按「OHLC 四价全同」剔休市行
+- 年线信号：日线走中证官网 index-perf（只发 T+1）；盘中实时价首选东财 push2（`secid=2.930955`，f43 现价 / f60 昨收 / f86 秒级时间戳，量纲 ÷100，有参考收盘价时按最接近除数推断），东财对同一 IP 频控极紧（连发几次整段拒连数分钟），失败即降级雪球（`stock.xueqiu.com/v5/stock/quote.json?symbol=CSI930955`，需 `xq_a_token`，从首页 Set-Cookie 取、缓存 6h；读不到就靠 Obsidian 会话 Cookie 赌一把，仍失败则冷却 10min）。**两家都不做重试**，都拿不到就静默退回官网收盘。**实时价的交易日必须晚于末根日线才拼**，拼完再算 MA250，等价于收盘口径；MA250/偏离度端上算；buy<0 / hold 0–3 / sell 3–6 / overheat>6；按「OHLC 四价全同」剔休市行。日线缓存 10 分钟，手动刷新 `forceHistory` 重拉；实时价失败静默退回官网收盘
 - TTM 股息率：东财 RPT_SHAREBONUS_DET + quote-service 现价；1:1 复刻 ttm_yield.py
 - ETF 溢价：腾讯 qt.gtimg.cn 批量；字段 **[44]=规模(亿) [77]=溢价率(%) [78]=IOPV**
 - 数据存 Misc.md，Parser 按 `#` 分节 dispatch（`parseTableRowKeepEmpty` 保空列）
@@ -92,5 +92,5 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 - **弹窗里的表单不在 LayoutProvider 内**，拿不到 `data-layout` → 表单网格用视口媒体查询；`[data-layout]` 只服务面板内模块
 - 表格手改多一列会整行串位 → 解析器对超列数发 `stage.extraColumns` / `trade.extraColumns` 告警
 - 序列化同时掐正文首尾空行，否则每次保存多一行空行、幂等性破掉
-- 测试：`npm test`（esbuild 打包 → `node --test`，45 例，含 8 例 store 集成）。预览：`/tmp/fd-preview/` 的 `preview-acc.tsx` + `acc.html`，固定 bundle 路径 `/tmp/fd-preview/acc-bundle.mjs`（别用 `tail -1` 取 tmpdir，会拿到旧包）
+- 测试：`npm test`（esbuild 打包 → `node --test`；三个 suite：accumulation 45 例 / market 17 例 / misc 4 例，`scripts/test.mjs` 里加 suite 只需登记 entry+目录+env 名）。预览：`/tmp/fd-preview/` 的 `preview-acc.tsx` + `acc.html`，固定 bundle 路径 `/tmp/fd-preview/acc-bundle.mjs`（别用 `tail -1` 取 tmpdir，会拿到旧包）
 - 第二批未做：历史复盘与策略统计（`src/accumulation/stats.ts` 只有占位）

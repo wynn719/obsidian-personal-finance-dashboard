@@ -37,6 +37,20 @@ function getThemeColor(variable: string, fallback: string): string {
   );
 }
 
+/**
+ * Chart axis labels: "04" inside one year, "25-11" when the selected period
+ * crosses a year boundary. Tooltips still show the full month.
+ */
+function chartMonthLabels(data: Array<{ month: string }>): string[] {
+  if (data.length === 0) return [];
+  const crossYear =
+    data[0].month.substring(0, 4) !==
+    data[data.length - 1].month.substring(0, 4);
+  return data.map((d) =>
+    crossYear ? d.month.substring(2) : d.month.substring(5),
+  );
+}
+
 /** 通用 Chart.js 容器：config 变化时销毁旧实例并重建。 */
 export function ChartCanvas({ config }: { config: ChartConfiguration }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -136,7 +150,7 @@ export function BarChart({ data, maskNumbers }: BarChartProps) {
     return {
       type: "bar",
       data: {
-        labels: data.map((d) => d.month.substring(5)),
+        labels: chartMonthLabels(data),
         datasets: [
           {
             label: t("chart.income"),
@@ -184,6 +198,10 @@ export function BarChart({ data, maskNumbers }: BarChartProps) {
             cornerRadius: 8,
             padding: 10,
             callbacks: {
+              title: (items) => {
+                const index = items[0]?.dataIndex;
+                return index === undefined ? "" : data[index]?.month ?? "";
+              },
               label: (ctx) =>
                 maskNumbers
                   ? ` ${ctx.dataset.label}: ***`
@@ -228,7 +246,7 @@ export function TotalAssetsChart({ data, maskNumbers }: TotalAssetsChartProps) {
     return {
       type: "line",
       data: {
-        labels: data.map((d) => d.month.substring(5)),
+        labels: chartMonthLabels(data),
         datasets: [
           {
             label: t("chart.monthlyTotalAssets"),
@@ -259,6 +277,10 @@ export function TotalAssetsChart({ data, maskNumbers }: TotalAssetsChartProps) {
             cornerRadius: 8,
             padding: 10,
             callbacks: {
+              title: (items) => {
+                const index = items[0]?.dataIndex;
+                return index === undefined ? "" : data[index]?.month ?? "";
+              },
               label: (ctx) =>
                 maskNumbers
                   ? ` ${ctx.dataset.label}: ***`

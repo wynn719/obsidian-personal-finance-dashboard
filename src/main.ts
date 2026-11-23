@@ -1,27 +1,13 @@
-import { Plugin } from "obsidian";
-import {
-  FinanceSettings,
-  DEFAULT_SETTINGS,
-  CashFlowRecord,
-  DividendRecord,
-  AssetSnapshot,
-  StockHolding,
-} from "./models";
+import { Plugin, WorkspaceLeaf } from "obsidian";
+import { FinanceSettings, DEFAULT_SETTINGS } from "./models";
 import { DataStore } from "./data-store";
 import { FinanceCalculator } from "./calculator";
 import { AccumulationStore } from "./accumulation/store";
-import type { AccumulationPlan, AccumulationTrade } from "./accumulation/types";
 import {
   FinanceDashboardView,
   VIEW_TYPE_FINANCE,
 } from "./views/dashboard-view";
-import { AssetSnapshotModal } from "./modals/asset-snapshot-modal";
-import { CashFlowModal } from "./modals/cash-flow-modal";
-import { DividendModal } from "./modals/dividend-modal";
-import { HoldingModal } from "./modals/holding-modal";
-import { HoldingsManageModal } from "./modals/holdings-manage-modal";
-import { AccumulationPlanModal } from "./modals/accumulation-plan-modal";
-import { AccumulationTradeModal } from "./modals/accumulation-trade-modal";
+import type { FinanceFormSpec } from "./react/forms/form-registry";
 import { FinanceSettingTab } from "./settings";
 import { setLocale, t } from "./i18n";
 
@@ -65,29 +51,11 @@ export default class FinanceDashboardPlugin extends Plugin {
         this.accumulationStore,
       );
 
-      // Wire up modal callbacks
-      view.onAddSnapshot = () => this.openAssetSnapshotModal();
-      view.onAddCashFlow = () => this.openCashFlowModal();
-      view.onAddDividend = () => this.openDividendModal();
-      view.onEditHoldings = () => this.openHoldingsManageModal();
-      view.onEditSnapshot = (snapshot: AssetSnapshot) =>
-        this.openAssetSnapshotModal(snapshot);
-      view.onEditCashFlow = (record: CashFlowRecord) =>
-        this.openCashFlowModal(record);
-      view.onEditDividend = (record: DividendRecord) =>
-        this.openDividendModal(record);
-      view.onEditHolding = (holding: StockHolding) =>
-        this.openHoldingModal(holding);
       view.onRefreshData = async () => {
         await this.dataStore.reload();
         await this.dataStore.reloadMisc();
         await this.accumulationStore.reload();
       };
-      view.onAddAccumulationPlan = () => this.openAccumulationPlanModal();
-      view.onEditAccumulationPlan = (plan: AccumulationPlan) =>
-        this.openAccumulationPlanModal(plan);
-      view.onOpenAccumulationTrade = (planId: string, trade?: AccumulationTrade) =>
-        this.openAccumulationTradeModal(planId, trade);
 
       return view;
     });
@@ -107,31 +75,31 @@ export default class FinanceDashboardPlugin extends Plugin {
     this.addCommand({
       id: "add-asset-snapshot",
       name: t("command.addSnapshot"),
-      callback: () => this.openAssetSnapshotModal(),
+      callback: () => void this.openFinanceForm({ kind: "snapshot" }),
     });
 
     this.addCommand({
       id: "add-income-expense",
       name: t("command.addIncomeExpense"),
-      callback: () => this.openCashFlowModal(),
+      callback: () => void this.openFinanceForm({ kind: "cashflow" }),
     });
 
     this.addCommand({
       id: "add-dividend",
       name: t("command.addDividend"),
-      callback: () => this.openDividendModal(),
+      callback: () => void this.openFinanceForm({ kind: "dividend" }),
     });
 
     this.addCommand({
       id: "add-stock-holding",
       name: t("command.addHolding"),
-      callback: () => this.openHoldingModal(),
+      callback: () => void this.openFinanceForm({ kind: "holding" }),
     });
 
     this.addCommand({
       id: "add-accumulation-plan",
       name: t("command.addAccumulationPlan"),
-      callback: () => this.openAccumulationPlanModal(),
+      callback: () => void this.openFinanceForm({ kind: "accumulation-plan" }),
     });
 
     this.addCommand({
@@ -201,9 +169,13 @@ export default class FinanceDashboardPlugin extends Plugin {
   // ============================================================
 
   async activateDashboard(): Promise<void> {
-    const { workspace } = this.app;
+    const leaf = await this.getOrCreateDashboardLeaf();
+    if (leaf) await this.app.workspace.revealLeaf(leaf);
+  }
 
-    // Check if view already exists in any location
+  /** 复用已有的仪表盘 leaf；没有就新开一个 tab。 */
+  private async getOrCreateDashboardLeaf(): Promise<WorkspaceLeaf | null> {
+    const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(VIEW_TYPE_FINANCE)[0];
 
     if (!leaf) {
@@ -215,49 +187,28 @@ export default class FinanceDashboardPlugin extends Plugin {
       });
     }
 
-    workspace.revealLeaf(leaf);
+    return leaf;
   }
 
   // ============================================================
-  // Modal openers
+  // Form entry (single secondary-page presentation on all platforms)
   // ============================================================
 
-  private openAssetSnapshotModal(existingSnapshot?: AssetSnapshot): void {
-    new AssetSnapshotModal(this.app, this.dataStore, this.settings, existingSnapshot).open();
-  }
+  /**
+   * 唯一的表单入口：命令面板 / ribbon 等「仪表盘之外」的调用先确保
+   * 仪表盘已打开，再把 spec 推进它的二级页栈。
+   *
+   * 表单不再弹 Modal，因此桌面上也能得到和移动端一致的返回体验。
+   */
+  private async openFinanceForm(spec: FinanceFormSpec): Promise<void> {
+    const leaf = await this.getOrCreateDashboardLeaf();
+    if (!leaf) return;
 
-  private openCashFlowModal(existingRecord?: CashFlowRecord): void {
-    new CashFlowModal(
-      this.app,
-      this.dataStore,
-      this.settings,
-      "income",
-      existingRecord,
-    ).open();
-  }
-
-  private openDividendModal(existingRecord?: DividendRecord): void {
-    new DividendModal(this.app, this.dataStore, existingRecord).open();
-  }
-
-  private openHoldingModal(existingHolding?: StockHolding): void {
-    new HoldingModal(this.app, this.dataStore, existingHolding).open();
-  }
-
-  private openHoldingsManageModal(): void {
-    new HoldingsManageModal(this.app, this.dataStore, (holding) =>
-      this.openHoldingModal(holding),
-    ).open();
-  }
-
-  private openAccumulationPlanModal(existingPlan?: AccumulationPlan): void {
-    new AccumulationPlanModal(this.app, this.accumulationStore, existingPlan).open();
-  }
-
-  private openAccumulationTradeModal(
-    planId: string,
-    existingTrade?: AccumulationTrade,
-  ): void {
-    new AccumulationTradeModal(this.app, this.accumulationStore, planId, existingTrade).open();
+    await leaf.loadIfDeferred();
+    await this.app.workspace.revealLeaf(leaf);
+    const view = leaf.view;
+    if (view instanceof FinanceDashboardView) {
+      view.openForm(spec);
+    }
   }
 }

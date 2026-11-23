@@ -6,7 +6,7 @@ import type { DividendSummaryRow } from "../../calculator";
 import type { DividendSummaryTableProps } from "../types";
 
 export function DividendSummaryTable({
-  year,
+  periodLabel,
   rows,
   grandTotal,
   maskNumbers,
@@ -58,7 +58,7 @@ export function DividendSummaryTable({
   return (
     <div className="finance-section finance-dividend-section">
       <h2>
-        <Icon name="target" /> {t("dividend.title")} ({year})
+        <Icon name="target" /> {t("dividend.title")} ({periodLabel})
       </h2>
       <DataTable
         columns={columns}

@@ -21,22 +21,22 @@ export function MetricCards({ metrics, maskNumbers }: MetricCardsProps) {
 
   const cells: { label: string; value: string; tone?: "up" | "down" }[] = [
     {
-      label: t("metrics.monthlyIncome"),
-      value: mask(formatCurrencyCompact(metrics.monthlyIncome)),
+      label: t("metrics.periodIncome"),
+      value: mask(formatCurrencyCompact(metrics.periodIncome)),
     },
     {
-      label: t("metrics.monthlyExpense"),
-      value: mask(formatCurrencyCompact(metrics.monthlyExpense)),
+      label: t("metrics.periodExpense"),
+      value: mask(formatCurrencyCompact(metrics.periodExpense)),
     },
     {
-      label: t("metrics.monthlySurplus"),
-      value: mask(formatCurrencyCompact(metrics.monthlySurplus)),
-      tone: metrics.monthlySurplus >= 0 ? "up" : "down",
+      label: t("metrics.periodSurplus"),
+      value: mask(formatCurrencyCompact(metrics.periodSurplus)),
+      tone: metrics.periodSurplus >= 0 ? "up" : "down",
     },
     {
-      label: t("metrics.yearlyDividends"),
-      value: mask(formatCurrencyCompact(metrics.yearlyDividends)),
-      tone: metrics.yearlyDividends >= 0 ? "up" : "down",
+      label: t("metrics.periodDividends"),
+      value: mask(formatCurrencyCompact(metrics.periodDividends)),
+      tone: metrics.periodDividends >= 0 ? "up" : "down",
     },
   ];
 

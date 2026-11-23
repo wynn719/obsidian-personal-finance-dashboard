@@ -20,7 +20,7 @@ function formatQuoteTime(iso?: string): string {
  * 股票持仓管理视图（弹窗内）：
  * useFinanceData 订阅 store，弹窗内增删改/行情刷新后实时更新；
  * 市值与占比统一按人民币口径换算（背后完成，无需手动切换）；
- * 单条添加/编辑通过回调叠加打开 HoldingModal。
+ * 单条添加/编辑通过回调再压入一层持仓表单页。
  */
 export function HoldingsManage({
   store,

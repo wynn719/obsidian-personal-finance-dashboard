@@ -13,14 +13,14 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
 ## ✨ Features
 
 - 📊 **Dashboard Overview** — 6 key metric cards (total assets, MoM change, monthly income/expense/surplus, yearly dividends)
-- 🎯 **Asset Allocation Tracking** — Compare actual allocations vs target percentages, with deviation warnings (>10% highlighted)
+- 🎯 **Asset Allocation Tracking** — Compare actual allocations vs target percentages, with deviation warnings (>10% highlighted); the whole Allocation tab supports period statistics by month, quarter, year to date, trailing 6 months, or a custom range
 - 📈 **Interactive Charts** — Doughnut chart for asset distribution + Bar/Line combo chart for monthly cash flow trends (powered by [Chart.js](https://www.chartjs.org/))
 - 📅 **Monthly Overview Table** — Track each month's category amounts, MoM% changes, salary income, and investment returns
 - 💸 **Cash Flow Management** — Record income and expenses with categories, filterable and paginated
 - 🏦 **Dividend Tracking** — Log dividend income by stock, with autocomplete and yearly summaries
 - 🗂️ **Stock Holdings Treemap** — Dashboard module with a treemap + details table for stock holdings; just enter a stock code (A-share / HK / US) + share count — names auto-fetch, one-click quote refresh computes market value (multi-currency, valued in CNY) and writes it back to the standalone `Misc.md` file
 - 🧭 **Market Signal Modules** — Three independent, manually-refreshed modules (results cached to `Misc.md`):
-  - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones
+  - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
   - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price
   - **US ETF premium monitor** — 16 Nasdaq / S&P 500 QDII ETFs: live premium vs latest NAV, fee & scale, rows ≤ 3% highlighted (filterable)
 - 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and track real fills against the plan:
@@ -81,6 +81,8 @@ The dashboard is split into two page-level tabs; the active one is remembered ac
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
 
+The Allocation tab has one page-level statistics period: monthly (pick a month), quarterly (pick a quarter), year to date (pick a year), trailing 6 months (ending at the latest data month), or a custom range. Point-in-time modules (total assets, allocation table, asset-distribution doughnut) use the last snapshot inside the period; income, expenses, dividends, monthly overview, cash-flow details and the three charts filter or aggregate over the period. Month/quarter/year pickers span every loaded year, so the old standalone year selector is gone; new snapshots, income/expense records and dividends default to the period end. Stock holdings are live data and stay outside the period filter, labelled "Current holdings".
+
 ### Position Tracker (分批建仓)
 
 The first card on the workbench. Click its title or **All** to open the tracker — it takes over the workbench panel, with a back button in the top-left corner.
@@ -112,11 +114,11 @@ Budget validation is live: allocated, unallocated, and each stage's share are re
 ### Stock Holdings Module
 
 - The "Stock Holdings Treemap" section inside the allocation tab — no view switching needed
-- Use the **Edit Holdings** button in the dashboard header to open the manage modal; adding a holding only needs:
+- Use the **Edit Holdings** button in the dashboard header to open the holdings page; adding a holding only needs:
   - **Stock code**: A-share `600036` / HK `00700` / US `AAPL`
   - **Share count**: number of shares held
   - The stock name is fetched automatically from the quote API
-- Click **🔄 Refresh Quotes** (manage modal top-right or the holdings card header) to fetch live prices — market value = shares × price is written back to `Misc.md` on every refresh (rounded to 2 decimals), with day change shown red-up/green-down (A-share convention)
+- Click **🔄 Refresh Quotes** (holdings page top-right or the holdings card header) to fetch live prices — market value = shares × price is written back to `Misc.md` on every refresh (rounded to 2 decimals), with day change shown red-up/green-down (A-share convention)
 - Multi-currency holdings (A-share / HK / US): the quote request automatically includes live FX rates (USD/HKD → CNY); market values and shares are uniformly converted to CNY behind the scenes (the price column shows the native currency)
 - Click any treemap block (or the ✏️ button in the details table) to edit; 🗑️ to delete
 - Quotes come from Tencent's public quote API (qt.gtimg.cn), no API key required
@@ -127,7 +129,7 @@ Three independent modules sit next to the position-tracker card — each is self
 
 | Module | What it shows | Data source |
 |--------|---------------|-------------|
-| **MA250 strategy signal** | CSI Dividend Low-Volatility 100 (930955): latest close vs the 250-day average, deviation, and strategy zone (buy < 0 / hold 0–3% / sell sweet spot 3–6% / overheated > 6%) | csindex.com.cn (index-perf) |
+| **MA250 strategy signal** | CSI Dividend Low-Volatility 100 (930955): latest close vs the 250-day average, deviation, and strategy zone (buy < 0 / hold 0–3% / sell sweet spot 3–6% / overheated > 6%); during the session the live quote is appended as today's bar, so the card shows the current level instead of yesterday's close | csindex.com.cn (index-perf, T+1 daily) + East Money push2 / Xueqiu (intraday live) |
 | **High dividend TTM** | 9 A-share tracker stocks: latest implemented annual + interim dividend per share ÷ live price, sorted by yield (the exact definition used by the companion daily automation) | East Money dividend API + Tencent quotes |
 | **US ETF premium monitor** | 16 Nasdaq / S&P 500 QDII ETFs: price, premium vs latest published NAV, combined fee and scale; shows only ≤ 3% rows by default, toggle for all 16 | Tencent quotes (qt.gtimg.cn) |
 
@@ -135,7 +137,7 @@ Three independent modules sit next to the position-tracker card — each is self
 
 ### Recording Data
 
-The dashboard provides three types of data entry through modal dialogs:
+The dashboard provides three types of data entry. On every platform they open as an in-dashboard secondary page with a back button and `Esc` support — the same drill-down pattern as the accumulation module:
 
 | Action | What it does |
 |--------|-------------|
@@ -143,9 +145,9 @@ The dashboard provides three types of data entry through modal dialogs:
 | **💰 Add Cash Flow** | Log an income or expense entry with date, amount, and category |
 | **📈 Add Dividend** | Record dividend income with stock name, date, and amount |
 
-### Year Navigation
+### Statistics Period
 
-Use the **year selector dropdown** in the dashboard header to switch between years. Each year's data is stored in a separate Markdown file.
+Use the **statistics period** control at the top of the Allocation tab to switch between monthly, quarterly, year-to-date, trailing 6 months, or a custom range. Each mode carries its own month / quarter / year dropdown spanning every loaded year; each year's data still lives in its own Markdown file. When the period has no snapshot, the view shows "no asset snapshot" instead of borrowing another period's data; otherwise the actual snapshot month is labelled next to the section title.
 
 ### Privacy Mode
 
@@ -384,24 +386,17 @@ src/
 │   ├── components/             # Tabs, generic DataTable, metric cards, market signals,
 │   │                           #   and components/accumulation/* (card, list, detail, timeline…)
 │   ├── forms/                  # Snapshot / cash flow / dividend / holding / accumulation forms
+│   │                           #   + form-page (secondary page shell) & form-registry (shared spec)
 │   └── hooks/                  # use-quote-refresh
-├── views/
-│   └── dashboard-view.tsx      # ItemView shell (createRoot mount)
-└── modals/                     # Native Obsidian modal shells
-    ├── asset-snapshot-modal.tsx
-    ├── cash-flow-modal.tsx
-    ├── dividend-modal.tsx
-    ├── holding-modal.tsx
-    ├── holdings-manage-modal.tsx
-    ├── accumulation-plan-modal.tsx
-    └── accumulation-trade-modal.tsx
+└── views/
+    └── dashboard-view.tsx      # ItemView shell (createRoot mount)
 ```
 
 ### Key Design Decisions
 
 - **Markdown as Source of Truth** — No proprietary database; data stays portable and human-readable
 - **Per-Year Files, Per-Plan Files** — Yearly data stays comparable year over year; a plan is its own file so hand-editing, archiving and diffing stay trivial
-- **Preact UI Layer** — Components are written with React-style JSX and run on Preact (esbuild aliases `react` → `preact/compat`); the view/modal shells stay native Obsidian (`ItemView` / `Modal` + `createRoot`)
+- **Preact UI Layer** — Components are written with React-style JSX and run on Preact (esbuild aliases `react` → `preact/compat`); the view shell stays native Obsidian (`ItemView` + `createRoot`)
 - **Container-Driven Responsive Layout** — A `ResizeObserver` on the view container derives a `full` / `compact` / `mobile` layout and dispatches it via a `data-layout` attribute + context; components consume that instead of guessing from the viewport (fixes the Obsidian split-pane mismatch)
 - **Observer Pattern** — `DataStore` and `AccumulationStore` each notify the UI on any data change for automatic re-rendering
 - **Manual Refresh, Cached to Disk** — Market data modules (quotes, index signal, dividend yields, ETF premiums) fetch only on demand and persist their last result to `Misc.md`, so the view stays current without background polling
@@ -445,7 +440,7 @@ The `fixture/` directory is a ready-to-use Obsidian vault with sample financial 
 
 ### Tests
 
-`npm test` needs no test framework: `scripts/test.mjs` bundles the pure modules (`accumulation/*`, no `obsidian` import) into a temporary ESM bundle, then hands it to Node's built-in test runner. Covered: money parsing/formatting, moving weighted-average cost (partial sells, full liquidation, oversell), budget boundaries, stage status derivation, right-side confirmation, trigger-price anchoring, next-entry hints, insufficient-drawdown samples, cross-currency FX fallbacks, frontmatter tolerance, empty-cell column integrity, escaped pipes, unknown-key preservation, serialization idempotency, and `AccumulationStore` CRUD against an in-memory adapter.
+`npm test` needs no test framework: `scripts/test.mjs` bundles the pure modules into a temporary ESM bundle, then hands it to Node's built-in test runner. Covered: money parsing/formatting, moving weighted-average cost (partial sells, full liquidation, oversell), budget boundaries, stage status derivation, right-side confirmation, trigger-price anchoring, next-entry hints, insufficient-drawdown samples, cross-currency FX fallbacks, frontmatter tolerance, empty-cell column integrity, escaped pipes, unknown-key preservation, serialization idempotency, `AccumulationStore` CRUD against an in-memory adapter, and allocation period ranges plus cross-year store CRUD (`tests/finance`).
 
 ### Releasing
 

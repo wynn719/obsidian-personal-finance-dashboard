@@ -160,20 +160,25 @@
   min-height: 100%;
 }
 
+/* 大屏：周期模式、情境选择器和操作按钮同一行水平居中；区间说明单独一行居中 */
 .finance-header {
+  /* 周期模式条（2px 轨道 + 24px 按钮）与年份/月份/季度选择器统一高度 */
+  --fd-period-control-height: 28px;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   margin-bottom: var(--fd-block-gap);
-  flex-wrap: wrap;
-  gap: var(--fd-space-3);
+  gap: 6px;
 }
 
-.finance-header-title-row {
+.finance-header-row {
   display: flex;
   align-items: center;
-  gap: var(--fd-space-3);
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: var(--fd-space-2);
+  width: 100%;
 }
 
 .finance-header h1 {
@@ -186,38 +191,53 @@
   gap: var(--fd-space-2);
 }
 
-.finance-year-selector {
+/* —— 页面级统计周期（资产配置 tab）：模式分段 + 情境选择器 + 区间说明 —— */
+.finance-period {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--fd-space-2);
 }
 
-.finance-year-label {
-  /* 年份下拉本身已经显示 2026，桌面与移动端一致不再带「年份」文字 */
-  display: none;
-  align-items: center;
-  gap: var(--fd-space-1);
-  font-size: 0.85em;
-  color: var(--text-muted);
-  white-space: nowrap;
+/* 头部高度要跟随选择器/操作按钮，不能带 .finance-filter-bar 的下外边距 */
+.finance-header .finance-period-modes {
+  margin-bottom: 0;
+  flex-wrap: wrap;
 }
 
-.finance-year-select-wrapper {
+.finance-period-modes .finance-filter-btn {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.finance-period-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fd-space-2);
+}
+
+.finance-period-select-wrapper {
   position: relative;
   display: inline-flex;
   align-items: center;
 }
 
-.finance-year-select {
-  padding: 5px 28px 5px 10px;
-  min-width: 86px;
-  min-height: var(--fd-control-size);
+.finance-period-select {
+  box-sizing: border-box;
+  min-width: 100px;
+  height: var(--fd-period-control-height);
+  min-height: var(--fd-period-control-height);
+  padding: 0 26px 0 9px;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--fd-radius-sm);
   background: var(--background-primary);
   color: var(--text-normal);
-  font-size: 0.9em;
+  font-size: 0.85em;
   font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: border-color var(--fd-transition-fast);
   outline: none;
@@ -225,17 +245,17 @@
   -webkit-appearance: none;
 }
 
-.finance-year-select:hover {
+.finance-period-select:hover {
   border-color: var(--fd-accent-border);
 }
 
-.finance-year-select:focus-visible {
+.finance-period-select:focus-visible {
   border-color: var(--fd-accent);
   outline: 2px solid var(--fd-accent);
   outline-offset: 1px;
 }
 
-.finance-year-select-icon {
+.finance-period-select-icon {
   position: absolute;
   right: 6px;
   top: 50%;
@@ -246,13 +266,66 @@
   align-items: center;
 }
 
-.finance-year-select-icon svg {
+.finance-period-select-icon svg {
   width: 14px;
   height: 14px;
 }
 
+.finance-period-input {
+  box-sizing: border-box;
+  height: var(--fd-period-control-height);
+  min-height: var(--fd-period-control-height);
+  padding: 0 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--fd-radius-sm);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color var(--fd-transition-fast);
+}
+
+.finance-period-input:hover {
+  border-color: var(--fd-accent-border);
+}
+
+.finance-period-input:focus-visible {
+  border-color: var(--fd-accent);
+  outline: 2px solid var(--fd-accent);
+  outline-offset: 1px;
+}
+
+.finance-period-range-sep {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.finance-period-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--fd-meta-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-period-caption .finance-icon {
+  font-size: 12px;
+}
+
+.finance-period-caption-sep {
+  color: var(--text-faint);
+}
+
+.finance-period-caption-warning {
+  color: var(--fd-warning);
+}
+
 .finance-actions {
   display: flex;
+  align-items: center;
   gap: var(--fd-space-2);
   flex-wrap: wrap;
 }
@@ -261,6 +334,7 @@
    只作用于 .finance-header 内 —— 弹窗里的 .finance-btn 在 document.body 下，
    裸改会把「保存 / 新增」压成 26px 方块并裁掉文字。 */
 .finance-header .finance-actions {
+  align-items: center;
   gap: var(--fd-space-1);
   flex-wrap: nowrap;
 }
@@ -440,6 +514,15 @@
   align-items: center;
   gap: var(--fd-title-icon-gap);
   flex-shrink: 0;
+}
+
+/* 标题旁的次要说明（截至月份 / 当前持仓），不抢标题层级 */
+.finance-section-meta {
+  color: var(--text-muted);
+  font-size: var(--fd-meta-font);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 /* 仪表盘直系 section、tab 面板内 section、summary-grid / market-grid 内 section：统一的平面卡片壳
@@ -814,14 +897,231 @@
 }
 
 /* ════════════════════════════════════════════════════════════
-   10. 弹窗与表单
+   10. 表单二级页
    ════════════════════════════════════════════════════════════ */
-.finance-modal {
-  padding: var(--fd-space-2);
+
+/* 全端统一的二级页壳子：
+   顶部返回工具条 + 白色表单卡，和建仓模块的 list/detail 视图栈同构。
+   桌面端与移动端不再使用 Modal 承载增改表单。 */
+.finance-form-page {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--fd-space-3);
+  min-width: 0;
+  animation: finance-form-page-in var(--fd-transition-normal);
 }
 
-.finance-modal h2 {
-  margin-top: 0;
+.finance-form-page-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--fd-space-2);
+  min-width: 0;
+}
+
+.finance-form-page .finance-form-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: auto;
+  min-height: 36px;
+  padding: 0 var(--fd-space-2);
+  border: none;
+  border-radius: var(--fd-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.finance-form-page .finance-form-page-back:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.finance-form-page-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.finance-form-page-body {
+  min-width: 0;
+  padding: var(--fd-space-3);
+  border-radius: var(--fd-card-radius);
+  background: var(--background-primary);
+  box-shadow: var(--fd-card-shadow);
+}
+
+/* 页头已经给出标题，表单里的重复 h2 全部隐藏（持仓管理同理） */
+.finance-form-page .finance-modal-form > h2,
+.finance-form-page .finance-modal-holdings-header h2 {
+  display: none;
+}
+
+.finance-form-page .finance-modal-form {
+  max-width: none;
+}
+
+.finance-form-page .finance-modal-holdings-header {
+  justify-content: flex-end;
+}
+
+/* 快照表单的「类别 + 金额 + 备注」在手机上改为标签独占一行、两个输入并排，
+   否则 88px 标签会把两个输入挤到只剩几十像素 */
+.finance-form-page .finance-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px var(--fd-space-2);
+}
+
+.finance-form-page .finance-field-row .finance-field-label {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* 二级页里的控件按触屏尺寸放大（字号沿用全端统一的 14px，不破坏阶段编辑器密度） */
+.finance-form-page .finance-form-surface input[type="text"],
+.finance-form-page .finance-form-surface input[type="number"],
+.finance-form-page .finance-form-surface input[type="date"],
+.finance-form-page .finance-form-surface input[type="month"],
+.finance-form-page .finance-form-surface select,
+.finance-form-page .finance-form-surface textarea {
+  min-height: 40px;
+}
+
+.finance-form-page .finance-form-surface input[type="number"] {
+  max-width: none;
+}
+
+/* 主按钮在手机上留足点击高度；plan / trade 表单的 26px 规则在此让位 */
+.finance-form-page .finance-modal-form .finance-btn,
+.finance-form-page .finance-modal-holdings-header .finance-btn {
+  height: auto;
+  min-height: 36px;
+}
+
+.finance-form-page .finance-modal-form .finance-btn-cta,
+.finance-form-page .finance-modal-holdings-header .finance-btn-cta {
+  min-height: 40px;
+  border-color: var(--fd-accent-strong);
+  background-color: var(--fd-accent-strong);
+  color: var(--fd-accent-contrast);
+  box-shadow: none;
+}
+
+.finance-form-page .finance-modal-form .finance-btn-cta:hover,
+.finance-form-page .finance-modal-holdings-header .finance-btn-cta:hover {
+  border-color: var(--fd-accent);
+  background-color: var(--fd-accent);
+  color: var(--fd-accent-contrast);
+}
+
+/* 单按钮表单（快照 / 收支 / 股息 / 持仓 / 成交）保存键铺满整行；
+   计划表单是「取消 + 保存」双按钮，改为各自等宽，别把保存挤出容器 */
+.finance-form-page .finance-modal-form:not(.finance-acc-form) > .finance-btn-cta,
+.finance-form-page .finance-acc-form > .finance-btn-cta {
+  align-self: stretch;
+  width: 100%;
+  justify-content: center;
+}
+
+.finance-form-page .finance-acc-form-actions {
+  justify-content: stretch;
+}
+
+.finance-form-page .finance-acc-form-actions .finance-btn {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+/* 非 mobile（桌面 / 分栏）：二级页收窄居中，控件回到桌面密度，保存键不铺满。
+   用 data-layout 而不是视口宽度——桌面分栏窄到 768 以下时仍按 mobile 处理。 */
+.finance-dashboard:not([data-layout="mobile"]) .finance-form-page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  input[type="text"],
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  input[type="number"],
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  input[type="date"],
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  input[type="month"],
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  select,
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  textarea {
+  min-height: 36px;
+}
+
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-form-surface
+  input[type="number"] {
+  max-width: 220px;
+}
+
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-modal-form:not(.finance-acc-form)
+  > .finance-btn-cta,
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-acc-form
+  > .finance-btn-cta {
+  align-self: flex-start;
+  width: auto;
+  min-width: 160px;
+}
+
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-acc-form-actions {
+  justify-content: flex-end;
+}
+
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page
+  .finance-acc-form-actions
+  .finance-btn {
+  flex: 0 0 auto;
+  min-width: 120px;
+}
+
+@keyframes finance-form-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .finance-modal-form {
@@ -865,11 +1165,14 @@
   margin-top: 2px;
 }
 
-.finance-modal input[type="text"],
-.finance-modal input[type="number"],
-.finance-modal input[type="date"],
-.finance-modal input[type="month"],
-.finance-modal select {
+/* 表单控件外观（二级页统一） */
+.finance-form-surface input[type="text"],
+.finance-form-surface input[type="number"],
+.finance-form-surface input[type="date"],
+.finance-form-surface input[type="month"],
+.finance-form-surface select,
+.finance-form-surface textarea {
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
   min-height: 36px;
@@ -882,13 +1185,19 @@
   outline: none;
 }
 
-.finance-modal input:focus,
-.finance-modal select:focus {
+.finance-form-surface textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.finance-form-surface input:focus,
+.finance-form-surface select:focus,
+.finance-form-surface textarea:focus {
   border-color: var(--fd-accent);
   box-shadow: 0 0 0 3px var(--fd-accent-bg);
 }
 
-.finance-modal input[type="number"] {
+.finance-form-surface input[type="number"] {
   max-width: 160px;
 }
 
@@ -904,10 +1213,6 @@
   background: var(--fd-accent);
   border-color: var(--fd-accent);
   color: var(--fd-accent-contrast);
-}
-
-.finance-modal-wide {
-  width: min(760px, 92vw);
 }
 
 /* 只读输入框 */
@@ -1353,10 +1658,42 @@
   margin-bottom: var(--fd-block-gap);
 }
 
-/* —— 手机端年份下拉：沿用紧凑内边距，与 26px 图标按钮同高 —— */
-[data-layout="mobile"] .finance-year-select {
-  min-height: var(--fd-control-size);
-  padding: 3px 6px;
+/* —— 手机端统计周期：模式条铺满整行，情境选择器落到下一行 —— */
+[data-layout="mobile"] .finance-header-row {
+  width: 100%;
+  justify-content: center;
+}
+
+[data-layout="mobile"] .finance-period {
+  width: 100%;
+}
+
+[data-layout="mobile"] .finance-period-modes {
+  display: flex;
+  width: 100%;
+}
+
+[data-layout="mobile"] .finance-period-modes .finance-filter-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-layout="mobile"] .finance-period-picker {
+  width: 100%;
+}
+
+[data-layout="mobile"] .finance-period-select {
+  height: var(--fd-period-control-height);
+  min-height: var(--fd-period-control-height);
+  padding: 0 24px 0 8px;
+}
+
+[data-layout="mobile"] .finance-period-input {
+  height: var(--fd-period-control-height);
+  min-height: var(--fd-period-control-height);
 }
 
 /* —— 比较型表（TTM 股息率 / ETF 溢价）——
@@ -1667,6 +2004,41 @@
   white-space: nowrap;
 }
 
+/* 盘中实时：小圆点 + 胶囊，与「年线信号」chip 同高，红点提示这是快照价 */
+.finance-signal-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fd-chip-font);
+  line-height: 1.7;
+  color: var(--text-muted);
+  background: var(--fd-track);
+  border-radius: 5px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.finance-signal-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fd-up);
+}
+
+/* 收盘旁边的当日涨跌幅：只在实时价时出现 */
+.finance-signal-change {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-signal-change.is-up {
+  color: var(--fd-up);
+}
+
+.finance-signal-change.is-down {
+  color: var(--fd-down);
+}
+
 .finance-signal-spacer {
   flex: 1 1 auto;
   min-width: 4px;
@@ -1793,7 +2165,8 @@
 @media (prefers-reduced-motion: reduce) {
   .finance-dashboard *,
   .finance-dashboard *::before,
-  .finance-dashboard *::after {
+  .finance-dashboard *::after,
+  .finance-form-page {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
@@ -2476,6 +2849,9 @@
   flex-direction: column;
   gap: 2px;
   margin-top: var(--fd-space-1);
+  /* 极窄屏列宽到极限时让编辑器自己横向滚动，别把整页撑出横向滚动条 */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .finance-acc-stage-editor-head,
@@ -2631,6 +3007,21 @@
   /* 触发价在时间线里已经有一份，编辑器在窄屏只留序号 */
   .finance-acc-stage-order .finance-acc-muted {
     display: none;
+  }
+}
+
+/* 320–380px：再收一档列宽，避免阶段编辑器把页面撑出横向滚动 */
+@media (max-width: 380px) {
+  .finance-acc-stage-editor-head,
+  .finance-acc-stage-editor-row {
+    grid-template-columns: 40px 38px 46px minmax(50px, 1fr) 34px 16px;
+    gap: 2px;
+  }
+
+  .finance-form-surface .finance-acc-stage-editor-row input {
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 12px;
   }
 }
 

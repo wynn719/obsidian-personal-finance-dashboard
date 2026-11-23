@@ -115,6 +115,10 @@ export interface IndexSignal {
   zone: IndexSignalZone;
   /** ISO timestamp of the last refresh */
   updatedAt: string;
+  /** True when `close` is the intraday live quote (official history is T+1) */
+  live?: boolean;
+  /** Intraday change percent vs the previous close (live rows only) */
+  changePercent?: number;
 }
 
 /** One stock's TTM dividend yield (tracker pool, mirrors ttm_yield.py) */

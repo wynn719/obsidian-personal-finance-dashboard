@@ -7,6 +7,7 @@ import type { AssetAllocationTableProps } from "../types";
 
 export function AssetAllocationTable({
   rows,
+  asOfMonth,
   maskNumbers,
 }: AssetAllocationTableProps) {
   const mask = (v: string) => (maskNumbers ? "***" : v);
@@ -115,6 +116,11 @@ export function AssetAllocationTable({
     <div className="finance-section finance-allocation-section">
       <h2>
         <Icon name="trending-up" /> {t("allocation.title")}
+        {asOfMonth ? (
+          <span className="finance-section-meta">
+            {t("allocation.asOf", { month: asOfMonth })}
+          </span>
+        ) : null}
       </h2>
       <DataTable
         columns={columns}

@@ -2,16 +2,10 @@ import { ItemView, WorkspaceLeaf } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
 import { DataStore } from "../data-store";
 import { FinanceCalculator } from "../calculator";
-import {
-  FinanceSettings,
-  CashFlowRecord,
-  DividendRecord,
-  AssetSnapshot,
-  StockHolding,
-} from "../models";
+import { FinanceSettings } from "../models";
 import { FinanceApp } from "../react/dashboard-app";
 import type { AccumulationStore } from "../accumulation/store";
-import type { AccumulationPlan, AccumulationTrade } from "../accumulation/types";
+import type { FinanceFormSpec } from "../react/forms/form-registry";
 import { t } from "../i18n";
 
 export const VIEW_TYPE_FINANCE = "finance-dashboard-view";
@@ -23,21 +17,9 @@ export class FinanceDashboardView extends ItemView {
   private accumulationStore: AccumulationStore;
   private root: Root | null = null;
 
-  // Callbacks for opening modals (injected from main plugin)
-  public onAddSnapshot: (() => void) | null = null;
-  public onAddCashFlow: (() => void) | null = null;
-  public onAddDividend: (() => void) | null = null;
-  public onEditHoldings: (() => void) | null = null;
-  public onEditSnapshot: ((snapshot: AssetSnapshot) => void) | null = null;
-  public onEditCashFlow: ((record: CashFlowRecord) => void) | null = null;
-  public onEditDividend: ((record: DividendRecord) => void) | null = null;
-  public onEditHolding: ((holding: StockHolding) => void) | null = null;
+  private formOpener: ((spec: FinanceFormSpec) => void) | null = null;
+  private pendingForm: FinanceFormSpec | null = null;
   public onRefreshData: (() => Promise<void>) | null = null;
-  public onAddAccumulationPlan: (() => void) | null = null;
-  public onEditAccumulationPlan: ((plan: AccumulationPlan) => void) | null = null;
-  public onOpenAccumulationTrade:
-    | ((planId: string, trade?: AccumulationTrade) => void)
-    | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -65,6 +47,30 @@ export class FinanceDashboardView extends ItemView {
     return "wallet";
   }
 
+  /**
+   * 外部（命令面板 / ribbon）把表单送进仪表盘二级页。
+   * React 尚未挂载时先存 pending，等 onFormHandlerReady 注册后补发。
+   */
+  openForm(spec: FinanceFormSpec): void {
+    if (this.formOpener) {
+      this.formOpener(spec);
+    } else {
+      this.pendingForm = spec;
+    }
+  }
+
+  /** 由 FinanceApp 在挂载时注册「压入表单栈」的能力。必须用箭头属性保持引用稳定。 */
+  public onFormHandlerReady = (
+    open: ((spec: FinanceFormSpec) => void) | null,
+  ): void => {
+    this.formOpener = open;
+    if (open && this.pendingForm) {
+      const spec = this.pendingForm;
+      this.pendingForm = null;
+      open(spec);
+    }
+  };
+
   async onOpen(): Promise<void> {
     // 防御：onOpen 若被重复调用，先卸载旧 root 避免 createRoot 二次创建报错
     if (this.root) {
@@ -80,19 +86,9 @@ export class FinanceDashboardView extends ItemView {
         store={this.store}
         calculator={this.calculator}
         settings={this.settings}
-        onAddSnapshot={this.onAddSnapshot}
-        onAddCashFlow={this.onAddCashFlow}
-        onAddDividend={this.onAddDividend}
-        onEditHoldings={this.onEditHoldings}
-        onEditSnapshot={this.onEditSnapshot}
-        onEditCashFlow={this.onEditCashFlow}
-        onEditDividend={this.onEditDividend}
-        onEditHolding={this.onEditHolding}
+        onFormHandlerReady={this.onFormHandlerReady}
         onRefreshData={this.onRefreshData}
         accumulationStore={this.accumulationStore}
-        onAddAccumulationPlan={this.onAddAccumulationPlan}
-        onEditAccumulationPlan={this.onEditAccumulationPlan}
-        onOpenAccumulationTrade={this.onOpenAccumulationTrade}
       />,
     );
   }

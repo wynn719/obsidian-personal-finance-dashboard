@@ -13,3 +13,8 @@ export class TFile {}
 export class EventRef {}
 export const normalizePath = (p) => p;
 export const setIcon = () => {};
+
+/** 网络请求不该在单测里真的发出去；需要时在测试里替换这个导出 */
+export async function requestUrl() {
+  throw new Error("requestUrl is not available in unit tests");
+}

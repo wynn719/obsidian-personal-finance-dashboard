@@ -21,9 +21,16 @@ export const AUTO_REFRESH_MIN_INTERVAL = 5 * 60 * 1000;
 let lastRunAt = 0;
 let running: Promise<void> | null = null;
 
-/** 年线策略信号 */
-export async function refreshIndexSignal(store: DataStore): Promise<void> {
-  const signal = await fetchIndexSignal();
+/**
+ * 年线策略信号。
+ * `forceHistory` 只在手动刷新时打开：官网日线本来 T+1，缓存 10 分钟足够；
+ * 实时价每次都会重新拉，所以两次刷新之间拿到的一定是当下这个时点的价格。
+ */
+export async function refreshIndexSignal(
+  store: DataStore,
+  options: { forceHistory?: boolean } = {},
+): Promise<void> {
+  const signal = await fetchIndexSignal(options);
   await store.updateIndexSignal(signal);
 }
 

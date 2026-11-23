@@ -9,9 +9,12 @@ import type { DividendFormProps } from "../types";
 export function DividendForm({
   store,
   existingRecord,
+  defaultDate,
   onClose,
 }: DividendFormProps) {
-  const [date, setDate] = useState(existingRecord?.date ?? getCurrentDate());
+  const [date, setDate] = useState(
+    existingRecord?.date ?? defaultDate ?? getCurrentDate(),
+  );
   const [stockName, setStockName] = useState(existingRecord?.stockName ?? "");
   const [amount, setAmount] = useState(
     existingRecord ? String(existingRecord.amount) : "",
@@ -20,7 +23,7 @@ export function DividendForm({
 
   const existingNames = useMemo(() => {
     const names = new Set<string>();
-    store.getDividendRecords().forEach((r) => names.add(r.stockName));
+    store.getAllDividendRecords().forEach((r) => names.add(r.stockName));
     return Array.from(names);
   }, [store]);
 

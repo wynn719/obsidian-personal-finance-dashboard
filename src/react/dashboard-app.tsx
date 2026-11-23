@@ -1,5 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useFinanceData } from "./use-finance-data";
+import { useDashboardPeriod } from "./hooks/use-dashboard-period";
 import { Icon } from "./icon";
 import { PieChart, BarChart, TotalAssetsChart } from "./chart";
 import { HoldingsTreemapChart } from "./holdings-chart";
@@ -18,8 +27,17 @@ import { DividendSummaryTable } from "./components/dividend-summary";
 import { CashFlowDetailsTable } from "./components/cash-flow-details";
 import { AccumulationCard } from "./components/accumulation/accumulation-card";
 import { AccumulationModule, type AccScreen } from "./components/accumulation/accumulation-module";
+import { FormPage } from "./forms/form-page";
+import {
+  financeFormTitle,
+  renderFinanceForm,
+  type FinanceFormDeps,
+  type FinanceFormSpec,
+} from "./forms/form-registry";
 import { t } from "../i18n";
 import { autoRefreshAll } from "../market-refresh";
+import { defaultDateInRange } from "../period";
+import { getCurrentDate } from "../utils";
 import type { FinanceAppProps } from "./types";
 
 function ChartContainer({
@@ -56,31 +74,95 @@ function readStoredTab(): FinanceTab {
   }
 }
 
-export function FinanceApp({
+function FinanceAppContent({
   container,
   store,
   calculator,
   settings,
-  onAddSnapshot,
-  onAddCashFlow,
-  onAddDividend,
-  onEditHoldings,
-  onEditSnapshot,
-  onEditCashFlow,
-  onEditDividend,
-  onEditHolding,
+  onFormHandlerReady,
   onRefreshData,
   accumulationStore,
-  onAddAccumulationPlan,
-  onEditAccumulationPlan,
-  onOpenAccumulationTrade,
 }: FinanceAppProps) {
-  const { currentMonth, currentYear } = useFinanceData(store);
+  const { currentMonth } = useFinanceData(store);
+  // 资产配置 tab 的周期选择器：整页共用，切 tab 也不会丢
+  const period = useDashboardPeriod(store, currentMonth);
+  const { range } = period;
   const [maskNumbers, setMaskNumbers] = useState(false);
   const [tab, setTab] = useState<FinanceTab>(readStoredTab);
   // 工作台内的视图栈：null = 市场信号瀑布流；否则是建仓视图（list / detail）
   const [accScreen, setAccScreen] = useState<AccScreen | null>(null);
+  // 表单二级页栈：只增删不改写，返回即弹栈，底层页面状态因此原样保留
+  const [formStack, setFormStack] = useState<FinanceFormSpec[]>([]);
   const { refreshing, refreshQuotes } = useQuoteRefresh(store);
+  // 每一层二级页进入时的 scrollTop；弹栈时逐层还原（持仓管理 → 单条编辑也适用）
+  const scrollStackRef = useRef<number[]>([]);
+  const scrollRestoreRef = useRef<number | null>(null);
+  const prevFormLenRef = useRef(0);
+
+  // 全端统一的表单入口：不再按 mobile / desktop 分流。
+  // 关键：scrollTop 必须在 setState 之前同步取。等 React 提交后再读，
+  // 仪表盘已被二级页替换、容器高度变小，浏览器早就把 scrollTop 夹成 0 了。
+  const requestForm = useCallback(
+    (spec: FinanceFormSpec) => {
+      scrollStackRef.current.push(container.scrollTop);
+      setFormStack((prev) => [...prev, spec]);
+    },
+    [container],
+  );
+
+  const closeForm = useCallback(() => {
+    const top = scrollStackRef.current.pop();
+    if (top !== undefined) scrollRestoreRef.current = top;
+    setFormStack((prev) => prev.slice(0, -1));
+  }, []);
+
+  // 进场滚到顶；弹栈后在绘制前恢复上一层的位置。
+  // 用 layout effect 避免先闪一下顶部再跳回去。
+  useLayoutEffect(() => {
+    const len = formStack.length;
+    const prevLen = prevFormLenRef.current;
+    prevFormLenRef.current = len;
+
+    if (len > prevLen) {
+      container.scrollTop = 0;
+      return;
+    }
+    if (len >= prevLen) return;
+
+    const top = scrollRestoreRef.current;
+    scrollRestoreRef.current = null;
+    if (top === null) return;
+    container.scrollTop = top;
+
+    // 图表 / masonry 可能在下一次绘制后才把高度补全；如果第一次被夹住，
+    // 下一帧再补一次（deps 变化时 cleanup 会取消，不会跟新页面抢滚动）。
+    const raf = window.requestAnimationFrame(() => {
+      if (prevFormLenRef.current !== len) return;
+      if (
+        Math.abs(container.scrollTop - top) > 1 &&
+        container.scrollHeight - container.clientHeight >= top
+      ) {
+        container.scrollTop = top;
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [container, formStack.length]);
+
+  // 命令面板等外部入口通过 ItemView 注入的 handler 进入同一个栈
+  useEffect(() => {
+    onFormHandlerReady?.(requestForm);
+    return () => onFormHandlerReady?.(null);
+  }, [onFormHandlerReady, requestForm]);
+
+  const formDeps = useMemo<FinanceFormDeps>(
+    () => ({
+      store,
+      settings,
+      accumulationStore,
+      openForm: requestForm,
+    }),
+    [store, settings, accumulationStore, requestForm],
+  );
 
   // 打开视图时把所有需要远程拉取的数据各拉一遍：
   // 年线信号 / TTM 股息率 / ETF 溢价 / 持仓行情。
@@ -98,22 +180,26 @@ export function FinanceApp({
     }
   };
 
-  // 派生数据（每次 store 变化触发重渲染时重算）
-  const metrics = calculator.getDashboardMetrics(currentMonth);
-  const allocRows = calculator.getAllocationRows(
-    currentMonth,
-    settings.targetAllocations,
-  );
-  const overviewRows = calculator.getMonthlyOverview(settings);
-  const allCategories = calculator.getAllCategories();
-  const cashFlowData = calculator.getMonthlyCashFlow(currentYear);
-  const totalAssetsData = calculator.getMonthlyTotalAssets(currentYear);
+  // 派生数据（每次 store / 周期变化触发重渲染时重算）
+  // 时点数据取周期末最近一份快照；流量数据按周期区间汇总。
+  const metrics = calculator.getPeriodMetrics(range);
+  const asOfMonth = metrics.asOfMonth;
+  const allocRows = asOfMonth
+    ? calculator.getAllocationRows(asOfMonth, settings.targetAllocations)
+    : [];
+  const overviewRows = calculator.getMonthlyOverview(settings, range);
+  const allCategories = calculator.getAllCategoriesForRange(range);
+  const cashFlowData = calculator.getMonthlyCashFlowForRange(range);
+  const totalAssetsData = calculator.getMonthlyTotalAssetsForRange(range);
   const { rows: dividendRows, grandTotal } =
-    calculator.getDividendSummary(currentYear);
-  const snapshot = store.getSnapshotByMonth(currentMonth);
-  const cashFlowRecords = [...store.getCashFlowRecords()].sort((a, b) =>
-    b.date.localeCompare(a.date),
+    calculator.getDividendSummaryForRange(range);
+  const snapshot = asOfMonth
+    ? store.getSnapshotByMonth(asOfMonth)
+    : undefined;
+  const cashFlowRecords = [...store.getCashFlowRecordsInRange(range)].sort(
+    (a, b) => b.date.localeCompare(a.date),
   );
+  const defaultPeriodDate = defaultDateInRange(range, getCurrentDate());
 
   // 持仓数据（非年度，Misc.md）；Treemap 占比统一按人民币口径换算
   const holdings = store.getHoldings();
@@ -121,7 +207,7 @@ export function FinanceApp({
 
   const handleEditMonth = (month: string) => {
     const snap = store.getSnapshotByMonth(month);
-    if (snap) onEditSnapshot?.(snap);
+    if (snap) requestForm({ kind: "snapshot", snapshot: snap });
   };
   const handleDeleteMonth = async (month: string) => {
     await store.deleteSnapshot(month);
@@ -131,164 +217,253 @@ export function FinanceApp({
     await store.deleteCashFlow(id);
   };
 
+  const activeForm = formStack[formStack.length - 1] ?? null;
+  // 建仓视图只在工作台可见；切到资产配置时不应被 Esc 关掉看不见的详情页
+  const visibleAccScreen = tab === "workbench" ? accScreen : null;
+
+  // Esc 统一返回：表单弹栈；建仓详情 → 列表 → 工作台
+  useEffect(() => {
+    if (!activeForm && !visibleAccScreen) return;
+
+    const doc = container.ownerDocument;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      // 菜单 / 弹窗 / 建议列表等浮层打开时，Esc 先交给它们自己处理
+      if (
+        doc.querySelector(
+          ".modal-container, .menu, .prompt, .suggestion-container",
+        )
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (activeForm) {
+        closeForm();
+        return;
+      }
+      if (visibleAccScreen?.kind === "detail") {
+        setAccScreen({ kind: "list" });
+        return;
+      }
+      setAccScreen(null);
+    };
+
+    // 捕获阶段监听：Obsidian 自己也监听 Esc（用于聚焦叶子），需要先一步拿到
+    doc.addEventListener("keydown", onKeyDown, true);
+    return () => doc.removeEventListener("keydown", onKeyDown, true);
+  }, [activeForm, visibleAccScreen, closeForm, container]);
+
   return (
-    <LayoutProvider container={container}>
-      <Tabs
-        value={tab}
-        onChange={(next) => changeTab(next as FinanceTab)}
-        items={[
-          { key: "workbench", label: t("tab.workbench"), icon: "layout-grid" },
-          { key: "assets", label: t("tab.assets"), icon: "pie-chart" },
-        ]}
-      />
-
-      {/* 工作台：市场信号瀑布流 + 建仓卡。
-          常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
-          点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
-      <div
-        className="finance-tab-panel"
-        data-active={tab === "workbench" && accScreen === null}
-      >
-        <Masonry maxCols={3}>
-          <AccumulationCard
-            store={accumulationStore}
-            maskNumbers={maskNumbers}
-            holdings={holdings}
-            fxReferenceRates={settings.fxReferenceRates}
-            onOpenAll={() => setAccScreen({ kind: "list" })}
-            onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
-            onCreate={() => onAddAccumulationPlan?.()}
-          />
-          <IndexSignalSection store={store} />
-          <DividendYieldSection store={store} maskNumbers={maskNumbers} />
-          <EtfPremiumSection store={store} />
-        </Masonry>
-      </div>
-
-      {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
-          返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
-      {tab === "workbench" && accScreen !== null ? (
-        <AccumulationModule
-          store={accumulationStore}
-          screen={accScreen}
-          maskNumbers={maskNumbers}
-          holdings={holdings}
-          fxReferenceRates={settings.fxReferenceRates}
-          onNavigate={setAccScreen}
-          onBack={() => setAccScreen(null)}
-          onEditPlan={(plan) => onEditAccumulationPlan?.(plan)}
-          onOpenTrade={(planId, trade) => onOpenAccumulationTrade?.(planId, trade)}
-          onCreate={() => onAddAccumulationPlan?.()}
+    <>
+      {/* 二级页打开时隐藏一级 tab 条：返回工具条就是这一页的导航，
+          避免在表单里误切 tab、返回时落错页面 */}
+      {activeForm ? null : (
+        <Tabs
+          value={tab}
+          onChange={(next) => changeTab(next as FinanceTab)}
+          items={[
+            { key: "workbench", label: t("tab.workbench"), icon: "layout-grid" },
+            { key: "assets", label: t("tab.assets"), icon: "pie-chart" },
+          ]}
         />
-      ) : null}
+      )}
 
-      {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以
-          0 宽初始化，切回来未必能自动 resize，重建更稳妥。
-          年份选择器与数据操作按钮都属于这一页，一并放在面板内。 */}
-      {tab === "assets" ? (
-        <div className="finance-tab-panel">
-          <Header
-            store={store}
-            currentYear={currentYear}
-            onYearChange={(year) => store.switchYear(year)}
-            maskNumbers={maskNumbers}
-            onToggleMask={() => setMaskNumbers((m) => !m)}
-            onAddSnapshot={() => onAddSnapshot?.()}
-            onAddCashFlow={() => onAddCashFlow?.()}
-            onAddDividend={() => onAddDividend?.()}
-            onEditHoldings={() => onEditHoldings?.()}
-            onRefresh={() => onRefreshData?.()}
-          />
-
-          {/* 桌面瀑布流：hero 占两栏，其余卡片按高度自动分配列；
-              两张宽表（月度总览 / 现金流）列数太多，放在瀑布流下方整行铺满。 */}
-          <Masonry maxCols={3}>
-            <MetricCards metrics={metrics} maskNumbers={maskNumbers} />
-
-            <AssetAllocationTable rows={allocRows} maskNumbers={maskNumbers} />
-            <DividendSummaryTable
-              year={currentYear}
-              rows={dividendRows}
-              grandTotal={grandTotal}
-              maskNumbers={maskNumbers}
-            />
-            <div className="finance-section finance-chart-container finance-holdings-chart">
-              <h2 className="finance-holdings-title">
-                <span>
-                  <Icon name="pie-chart" /> {t("holdings.chartTitle")}
-                </span>
-                {holdings.length > 0 ? (
-                  <button
-                    className={`finance-refresh-btn${
-                      refreshing ? " finance-btn-spinning" : ""
-                    }`}
-                    onClick={refreshQuotes}
-                    disabled={refreshing}
-                    title={t("holdings.btn.refreshQuotes")}
-                  >
-                    <Icon name="refresh-cw" />
-                  </button>
-                ) : null}
-              </h2>
-              {holdings.length > 0 ? (
-                <HoldingsTreemapChart
-                  holdings={holdings}
-                  total={holdingsTotal}
-                  maskNumbers={maskNumbers}
-                  onEditHolding={onEditHolding}
-                />
-              ) : (
-                <div className="finance-holdings-empty">
-                  <p className="finance-empty">{t("holdings.empty")}</p>
-                  <button
-                    className="finance-btn finance-btn-cta finance-holdings-cta"
-                    onClick={() => onEditHoldings?.()}
-                  >
-                    <Icon name="plus" />
-                    <span className="finance-btn-label">
-                      {t("holdings.btn.addHolding")}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <ChartContainer icon="pie-chart" title={t("chart.assetDistribution")}>
-              <PieChart snapshot={snapshot} maskNumbers={maskNumbers} />
-            </ChartContainer>
-            <ChartContainer
-              icon="bar-chart-3"
-              title={t("chart.monthlyIncomeVsExpense")}
-            >
-              <BarChart data={cashFlowData} maskNumbers={maskNumbers} />
-            </ChartContainer>
-            <ChartContainer
-              icon="line-chart"
-              title={t("chart.monthlyTotalAssets")}
-            >
-              <TotalAssetsChart
-                data={totalAssetsData}
+      {activeForm ? (
+        <FormPage title={financeFormTitle(activeForm)} onBack={closeForm}>
+          {renderFinanceForm(activeForm, formDeps, closeForm)}
+        </FormPage>
+      ) : (
+        <>
+          {/* 工作台：市场信号瀑布流 + 建仓卡。
+              常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
+              点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
+          <div
+            className="finance-tab-panel"
+            data-active={tab === "workbench" && accScreen === null}
+          >
+            <Masonry maxCols={3}>
+              <AccumulationCard
+                store={accumulationStore}
                 maskNumbers={maskNumbers}
+                holdings={holdings}
+                fxReferenceRates={settings.fxReferenceRates}
+                onOpenAll={() => setAccScreen({ kind: "list" })}
+                onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
+                onCreate={() => requestForm({ kind: "accumulation-plan" })}
               />
-            </ChartContainer>
-          </Masonry>
+              <IndexSignalSection store={store} />
+              <DividendYieldSection store={store} maskNumbers={maskNumbers} />
+              <EtfPremiumSection store={store} />
+            </Masonry>
+          </div>
 
-          <MonthlyOverviewTable
-            rows={overviewRows}
-            allCategories={allCategories}
-            maskNumbers={maskNumbers}
-            onEditMonth={handleEditMonth}
-            onDeleteMonth={handleDeleteMonth}
-          />
+          {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
+              返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
+          {tab === "workbench" && accScreen !== null ? (
+            <AccumulationModule
+              store={accumulationStore}
+              screen={accScreen}
+              maskNumbers={maskNumbers}
+              holdings={holdings}
+              fxReferenceRates={settings.fxReferenceRates}
+              onNavigate={setAccScreen}
+              onBack={() => setAccScreen(null)}
+              onEditPlan={(plan) => requestForm({ kind: "accumulation-plan", plan })}
+              onOpenTrade={(planId, trade) =>
+                requestForm({ kind: "accumulation-trade", planId, trade })
+              }
+              onCreate={() => requestForm({ kind: "accumulation-plan" })}
+            />
+          ) : null}
 
-          <CashFlowDetailsTable
-            records={cashFlowRecords}
-            maskNumbers={maskNumbers}
-            onEdit={(record) => onEditCashFlow?.(record)}
-            onDelete={handleDeleteCashFlow}
-          />
-        </div>
-      ) : null}
+          {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以
+              0 宽初始化，切回来未必能自动 resize，重建更稳妥。
+              周期选择器与数据操作按钮都属于这一页，一并放在面板内。 */}
+          {tab === "assets" ? (
+            <div className="finance-tab-panel">
+              <Header
+                period={period}
+                asOfMonth={asOfMonth}
+                maskNumbers={maskNumbers}
+                onToggleMask={() => setMaskNumbers((m) => !m)}
+                onAddSnapshot={() =>
+                  requestForm({
+                    kind: "snapshot",
+                    defaultMonth: range.end,
+                  })
+                }
+                onAddCashFlow={() =>
+                  requestForm({
+                    kind: "cashflow",
+                    defaultType: "income",
+                    defaultDate: defaultPeriodDate,
+                  })
+                }
+                onAddDividend={() =>
+                  requestForm({
+                    kind: "dividend",
+                    defaultDate: defaultPeriodDate,
+                  })
+                }
+                onEditHoldings={() => requestForm({ kind: "holdings" })}
+                onRefresh={() => onRefreshData?.()}
+              />
+
+              {/* 桌面瀑布流：hero 占两栏，其余卡片按高度自动分配列；
+                  两张宽表（月度总览 / 现金流）列数太多，放在瀑布流下方整行铺满。 */}
+              <Masonry maxCols={3}>
+                <MetricCards metrics={metrics} maskNumbers={maskNumbers} />
+
+                <AssetAllocationTable
+                  rows={allocRows}
+                  asOfMonth={asOfMonth}
+                  maskNumbers={maskNumbers}
+                />
+                <DividendSummaryTable
+                  periodLabel={period.rangeLabel}
+                  rows={dividendRows}
+                  grandTotal={grandTotal}
+                  maskNumbers={maskNumbers}
+                />
+                <div className="finance-section finance-chart-container finance-holdings-chart">
+                  <h2 className="finance-holdings-title">
+                    <span>
+                      <Icon name="pie-chart" /> {t("holdings.chartTitle")}
+                      <span className="finance-section-meta">
+                        {t("holdings.current")}
+                      </span>
+                    </span>
+                    {holdings.length > 0 ? (
+                      <button
+                        className={`finance-refresh-btn${
+                          refreshing ? " finance-btn-spinning" : ""
+                        }`}
+                        onClick={refreshQuotes}
+                        disabled={refreshing}
+                        title={t("holdings.btn.refreshQuotes")}
+                      >
+                        <Icon name="refresh-cw" />
+                      </button>
+                    ) : null}
+                  </h2>
+                  {holdings.length > 0 ? (
+                    <HoldingsTreemapChart
+                      holdings={holdings}
+                      total={holdingsTotal}
+                      maskNumbers={maskNumbers}
+                      onEditHolding={(holding) =>
+                        requestForm({ kind: "holding", holding })
+                      }
+                    />
+                  ) : (
+                    <div className="finance-holdings-empty">
+                      <p className="finance-empty">{t("holdings.empty")}</p>
+                      <button
+                        className="finance-btn finance-btn-cta finance-holdings-cta"
+                        onClick={() => requestForm({ kind: "holdings" })}
+                      >
+                        <Icon name="plus" />
+                        <span className="finance-btn-label">
+                          {t("holdings.btn.addHolding")}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <ChartContainer icon="pie-chart" title={t("chart.assetDistribution")}>
+                  <PieChart snapshot={snapshot} maskNumbers={maskNumbers} />
+                </ChartContainer>
+                <ChartContainer
+                  icon="bar-chart-3"
+                  title={t("chart.monthlyIncomeVsExpense")}
+                >
+                  <BarChart data={cashFlowData} maskNumbers={maskNumbers} />
+                </ChartContainer>
+                <ChartContainer
+                  icon="line-chart"
+                  title={t("chart.monthlyTotalAssets")}
+                >
+                  <TotalAssetsChart
+                    data={totalAssetsData}
+                    maskNumbers={maskNumbers}
+                  />
+                </ChartContainer>
+              </Masonry>
+
+              <MonthlyOverviewTable
+                rows={overviewRows}
+                allCategories={allCategories}
+                maskNumbers={maskNumbers}
+                onEditMonth={handleEditMonth}
+                onDeleteMonth={handleDeleteMonth}
+              />
+
+              <CashFlowDetailsTable
+                records={cashFlowRecords}
+                maskNumbers={maskNumbers}
+                onEdit={(record) => requestForm({ kind: "cashflow", record })}
+                onDelete={handleDeleteCashFlow}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * 响应式外壳：LayoutProvider 负责测量仪表盘容器宽度并下发 data-layout。
+ * 表单页必须挂在 Provider 内部，才能和列表/详情一样消费同一套布局模式。
+ */
+export function FinanceApp(props: FinanceAppProps) {
+  return (
+    <LayoutProvider container={props.container}>
+      <FinanceAppContent {...props} />
     </LayoutProvider>
   );
 }

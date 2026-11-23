@@ -11,12 +11,15 @@ export function CashFlowForm({
   settings,
   defaultType,
   existingRecord,
+  defaultDate,
   onClose,
 }: CashFlowFormProps) {
   const [type, setType] = useState<CashFlowType>(
     existingRecord?.type ?? defaultType,
   );
-  const [date, setDate] = useState(existingRecord?.date ?? getCurrentDate());
+  const [date, setDate] = useState(
+    existingRecord?.date ?? defaultDate ?? getCurrentDate(),
+  );
   const [amount, setAmount] = useState(
     existingRecord ? String(existingRecord.amount) : "",
   );

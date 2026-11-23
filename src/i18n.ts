@@ -14,6 +14,25 @@ interface TranslationStrings {
   "tab.workbench": string;
   "tab.assets": string;
 
+  // Statistics period (whole assets tab)
+  "period.label": string;
+  "period.month": string;
+  "period.quarter": string;
+  "period.ytd": string;
+  "period.last6": string;
+  "period.custom": string;
+  "period.monthPicker": string;
+  "period.quarterPicker": string;
+  "period.yearPicker": string;
+  "period.from": string;
+  "period.to": string;
+  "period.snapshotAt": string;
+  "period.noSnapshot": string;
+  "period.ordered": string;
+
+  // Form page
+  "form.back": string;
+
   // Metric cards
   "metrics.totalAssets": string;
   "metrics.momChange": string;
@@ -22,10 +41,15 @@ interface TranslationStrings {
   "metrics.monthlySurplus": string;
   "metrics.yearlyDividends": string;
   "metrics.unit": string;
+  "metrics.periodIncome": string;
+  "metrics.periodExpense": string;
+  "metrics.periodSurplus": string;
+  "metrics.periodDividends": string;
 
   // Asset allocation
   "allocation.title": string;
   "allocation.empty": string;
+  "allocation.asOf": string;
   "allocation.col.category": string;
   "allocation.col.amount": string;
   "allocation.col.currentPercent": string;
@@ -143,6 +167,7 @@ interface TranslationStrings {
   "holdings.totalValue": string;
   "holdings.holdingCount": string;
   "holdings.chartTitle": string;
+  "holdings.current": string;
   "holdings.tableTitle": string;
   "holdings.col.name": string;
   "holdings.col.amount": string;
@@ -198,6 +223,8 @@ interface TranslationStrings {
   "signal.advice.overheat": string;
   "signal.empty": string;
   "signal.btn.refresh": string;
+  "signal.live": string;
+  "signal.liveHint": string;
 
   "dividendYield.title": string;
   "dividendYield.col.name": string;
@@ -500,6 +527,25 @@ const en: TranslationStrings = {
   "tab.workbench": "Workbench",
   "tab.assets": "Allocation",
 
+  // Statistics period (whole assets tab)
+  "period.label": "Statistics period",
+  "period.month": "Monthly",
+  "period.quarter": "Quarterly",
+  "period.ytd": "Year to date",
+  "period.last6": "Last 6 months",
+  "period.custom": "Custom range",
+  "period.monthPicker": "Select month",
+  "period.quarterPicker": "Select quarter",
+  "period.yearPicker": "Select year",
+  "period.from": "From month",
+  "period.to": "To month",
+  "period.snapshotAt": "Snapshot {month}",
+  "period.noSnapshot": "No asset snapshot",
+  "period.ordered": "Bounds applied chronologically",
+
+  // Form page
+  "form.back": "Back",
+
   // Metric cards
   "metrics.totalAssets": "Total Assets",
   "metrics.momChange": "MoM Change",
@@ -508,11 +554,16 @@ const en: TranslationStrings = {
   "metrics.monthlySurplus": "Monthly Surplus",
   "metrics.yearlyDividends": "Yearly Dividends",
   "metrics.unit": "¥",
+  "metrics.periodIncome": "Period Income",
+  "metrics.periodExpense": "Period Expense",
+  "metrics.periodSurplus": "Period Surplus",
+  "metrics.periodDividends": "Period Dividends",
 
   // Asset allocation
   "allocation.title": "Asset Allocation",
   "allocation.empty":
-    "No asset data for the current month. Add a snapshot to get started.",
+    "No asset snapshot in the selected period. Add one to get started.",
+  "allocation.asOf": "As of {month}",
   "allocation.col.category": "Category",
   "allocation.col.amount": "Amount (¥)",
   "allocation.col.currentPercent": "Current %",
@@ -632,6 +683,7 @@ const en: TranslationStrings = {
   "holdings.totalValue": "Total Holdings Value",
   "holdings.holdingCount": "{count} holdings",
   "holdings.chartTitle": "Stock Holdings Treemap",
+  "holdings.current": "Current holdings",
   "holdings.tableTitle": "Holdings Details",
   "holdings.col.name": "Name",
   "holdings.col.amount": "Amount",
@@ -690,6 +742,9 @@ const en: TranslationStrings = {
     "Overheated (above +6%) — opportunity cost rising.",
   "signal.empty": "No signal yet. Click refresh to fetch the index history.",
   "signal.btn.refresh": "Refresh index signal",
+  "signal.live": "Live",
+  "signal.liveHint":
+    "Intraday live quote (East Money / Xueqiu); the official CSI history is T+1.",
 
   "dividendYield.title": "High Dividend TTM",
   "dividendYield.col.name": "Name / Code",
@@ -1001,6 +1056,25 @@ const zh: TranslationStrings = {
   "tab.workbench": "工作台",
   "tab.assets": "资产配置",
 
+  // Statistics period (whole assets tab)
+  "period.label": "统计周期",
+  "period.month": "按月",
+  "period.quarter": "按季度",
+  "period.ytd": "年初至今",
+  "period.last6": "最近 6 个月",
+  "period.custom": "自定义范围",
+  "period.monthPicker": "选择月份",
+  "period.quarterPicker": "选择季度",
+  "period.yearPicker": "选择年份",
+  "period.from": "开始月份",
+  "period.to": "结束月份",
+  "period.snapshotAt": "资产快照 {month}",
+  "period.noSnapshot": "无资产快照",
+  "period.ordered": "起止已按先后顺序统计",
+
+  // Form page
+  "form.back": "返回",
+
   // Metric cards
   "metrics.totalAssets": "总资产",
   "metrics.momChange": "环比变化",
@@ -1009,10 +1083,15 @@ const zh: TranslationStrings = {
   "metrics.monthlySurplus": "本月结余",
   "metrics.yearlyDividends": "年度股息",
   "metrics.unit": "元",
+  "metrics.periodIncome": "区间收入",
+  "metrics.periodExpense": "区间支出",
+  "metrics.periodSurplus": "区间结余",
+  "metrics.periodDividends": "区间股息",
 
   // Asset allocation
   "allocation.title": "资产配置",
-  "allocation.empty": "当前月份暂无资产数据，请先添加资产快照。",
+  "allocation.empty": "所选周期内暂无资产快照，请先添加资产快照。",
+  "allocation.asOf": "截至 {month}",
   "allocation.col.category": "类别",
   "allocation.col.amount": "金额 (¥)",
   "allocation.col.currentPercent": "当前占比",
@@ -1131,6 +1210,7 @@ const zh: TranslationStrings = {
   "holdings.totalValue": "持仓总市值",
   "holdings.holdingCount": "{count} 条持仓",
   "holdings.chartTitle": "股票持仓占比",
+  "holdings.current": "当前持仓",
   "holdings.tableTitle": "持仓明细",
   "holdings.col.name": "名称",
   "holdings.col.amount": "金额",
@@ -1186,6 +1266,8 @@ const zh: TranslationStrings = {
   "signal.advice.overheat": "过热区（+6% 以上），机会成本上升。",
   "signal.empty": "暂无信号数据，点击刷新拉取指数行情。",
   "signal.btn.refresh": "刷新指数信号",
+  "signal.live": "实时",
+  "signal.liveHint": "盘中实时价（东方财富 / 雪球快照）；中证官网日线为 T+1。",
 
   "dividendYield.title": "高股息 TTM",
   "dividendYield.col.name": "名称 / 代码",

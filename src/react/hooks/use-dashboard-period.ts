@@ -54,8 +54,9 @@ export function useDashboardPeriod(
   const latest = latestMonth(months) ?? fallbackMonth;
   const currentYear = String(new Date().getFullYear());
 
+  // 资产配置默认年初至今：起点当年 01，终点落在该年最新数据月
   const [selection, setSelection] = useState<PeriodSelection>(() => ({
-    mode: "month",
+    mode: "ytd",
     month: latest,
     quarter: quarterKeyOf(latest),
     year: latest.substring(0, 4),

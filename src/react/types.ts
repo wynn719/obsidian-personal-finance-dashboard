@@ -237,4 +237,6 @@ export interface TabsProps {
   value: string;
   onChange: (value: string) => void;
   items: TabItem[];
+  /** 每个仪表盘实例的唯一前缀，保证多叶子打开时 tab / panel id 不冲突 */
+  idPrefix: string;
 }

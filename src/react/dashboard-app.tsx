@@ -43,6 +43,7 @@ import {
   type FinanceFormSpec,
 } from "./forms/form-registry";
 import { t } from "../i18n";
+import { tabDomId, tabPanelDomId } from "./tab-a11y";
 import { autoRefreshAll } from "../market-refresh";
 import { defaultDateInRange } from "../period";
 import { buildRecurringRows } from "../recurring";
@@ -70,6 +71,19 @@ type FinanceTab = "home" | "workbench" | "assets";
 
 const TAB_STORAGE_KEY = "finance-dashboard:active-tab";
 
+/**
+ * 每个仪表盘实例一个前缀。
+ *
+ * 不用 Preact 的 useId：它的编号在多个 root 下可能从同一组计数重新开始，
+ * 而同一个 document 里可能同时开多个 leaf；模块级自增能保证不重复，
+ * 且 id 稳定、可读（finance-1 / finance-2）。
+ */
+let dashboardIdSeq = 0;
+function nextDashboardId(): string {
+  dashboardIdSeq += 1;
+  return `finance-${dashboardIdSeq}`;
+}
+
 /** 读取上次停留的 tab；读不到（首次 / 存储不可用）就落在主页 */
 function readStoredTab(): FinanceTab {
   try {
@@ -91,6 +105,8 @@ function FinanceAppContent({
   accumulationStore,
 }: FinanceAppProps) {
   const { layout } = useLayout();
+  // 同一个 DOM 里可能同时存在多个仪表盘 leaf；模块级自增前缀避免 id 冲突。
+  const [tabIdPrefix] = useState(nextDashboardId);
   // 只有 mobile 用吸顶 top bar；compact / full 共用左侧图标栏（没有第三种胶囊态）
   const isRail = layout !== "mobile";
   const { currentMonth } = useFinanceData(store);
@@ -397,6 +413,7 @@ function FinanceAppContent({
           value={tab}
           onChange={(next) => changeTab(next as FinanceTab)}
           items={tabItems}
+          idPrefix={tabIdPrefix}
         />
       ) : null}
       <div className="finance-shell-main" ref={mainScrollRef}>
@@ -405,11 +422,17 @@ function FinanceAppContent({
             value={tab}
             onChange={(next) => changeTab(next as FinanceTab)}
             items={tabItems}
+            idPrefix={tabIdPrefix}
           />
         )}
         {/* 主页：不随统计周期变化的时点数据 + 当前持仓 */}
         {tab === "home" ? (
-          <div className="finance-tab-panel">
+          <div
+            className="finance-tab-panel"
+            role="tabpanel"
+            id={tabPanelDomId(tabIdPrefix, "home")}
+            aria-labelledby={tabDomId(tabIdPrefix, "home")}
+          >
             <div className="finance-home-panel">
               <HomeHeader actions={homeActions} />
               <Masonry maxCols={3}>
@@ -486,53 +509,65 @@ function FinanceAppContent({
             点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
         <div
           className="finance-tab-panel"
-          data-active={tab === "workbench" && accScreen === null}
+          role="tabpanel"
+          id={tabPanelDomId(tabIdPrefix, "workbench")}
+          aria-labelledby={tabDomId(tabIdPrefix, "workbench")}
+          data-active={tab === "workbench"}
         >
-          <Masonry maxCols={3}>
-            <IndexSignalSection store={store} />
-            <EtfPremiumSection store={store} />
-            <AccumulationCard
+          <div className="finance-tab-panel" data-active={accScreen === null}>
+            <Masonry maxCols={3}>
+              <IndexSignalSection store={store} />
+              <EtfPremiumSection store={store} />
+              <AccumulationCard
+                store={accumulationStore}
+                maskNumbers={maskNumbers}
+                holdings={holdings}
+                fxReferenceRates={settings.fxReferenceRates}
+                onOpenAll={() => setAccScreen({ kind: "list" })}
+                onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
+                onCreate={() => requestForm({ kind: "accumulation-plan" })}
+              />
+              <HoldingTrackerSection
+                store={store}
+                maskNumbers={maskNumbers}
+                onEditHoldings={() => requestForm({ kind: "holdings" })}
+              />
+              <DividendYieldSection store={store} maskNumbers={maskNumbers} />
+            </Masonry>
+          </div>
+
+          {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
+              返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
+          {tab === "workbench" && accScreen !== null ? (
+            <AccumulationModule
               store={accumulationStore}
+              screen={accScreen}
               maskNumbers={maskNumbers}
               holdings={holdings}
               fxReferenceRates={settings.fxReferenceRates}
-              onOpenAll={() => setAccScreen({ kind: "list" })}
-              onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
+              onNavigate={setAccScreen}
+              onBack={() => setAccScreen(null)}
+              onEditPlan={(plan) =>
+                requestForm({ kind: "accumulation-plan", plan })
+              }
+              onOpenTrade={(planId, trade) =>
+                requestForm({ kind: "accumulation-trade", planId, trade })
+              }
               onCreate={() => requestForm({ kind: "accumulation-plan" })}
             />
-            <HoldingTrackerSection
-              store={store}
-              maskNumbers={maskNumbers}
-              onEditHoldings={() => requestForm({ kind: "holdings" })}
-            />
-            <DividendYieldSection store={store} maskNumbers={maskNumbers} />
-          </Masonry>
+          ) : null}
         </div>
-
-        {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
-            返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
-        {tab === "workbench" && accScreen !== null ? (
-          <AccumulationModule
-            store={accumulationStore}
-            screen={accScreen}
-            maskNumbers={maskNumbers}
-            holdings={holdings}
-            fxReferenceRates={settings.fxReferenceRates}
-            onNavigate={setAccScreen}
-            onBack={() => setAccScreen(null)}
-            onEditPlan={(plan) => requestForm({ kind: "accumulation-plan", plan })}
-            onOpenTrade={(planId, trade) =>
-              requestForm({ kind: "accumulation-trade", planId, trade })
-            }
-            onCreate={() => requestForm({ kind: "accumulation-plan" })}
-          />
-        ) : null}
 
         {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以
             0 宽初始化，切回来未必能自动 resize，重建更稳妥。
             周期选择器留在面板内；操作按钮桌面在页头，移动端收进右下角 FAB。 */}
         {tab === "assets" ? (
-          <div className="finance-tab-panel">
+          <div
+            className="finance-tab-panel"
+            role="tabpanel"
+            id={tabPanelDomId(tabIdPrefix, "assets")}
+            aria-labelledby={tabDomId(tabIdPrefix, "assets")}
+          >
             <Header
               period={period}
               asOfMonth={asOfMonth}

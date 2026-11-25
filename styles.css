@@ -4,7 +4,8 @@
    - 一套规格全端通用：字号 / 间距 / 表格密度 / 控件尺寸全部取自
      移动端设计稿，桌面不再维护第二套 em 相对字号
    - 活在 Obsidian 主题内：背景/文字/边框全部消费主题变量
-   - 平面卡片：12 圆角、零描边、单层轻阴影；无渐变、无位移动效
+   - 平面卡片：12 圆角、零描边、单层轻阴影；无渐变；唯一位移动效是
+     FAB 菜单 160ms 入场，导航只做颜色过渡
    - 桌面首屏用瀑布流承载（见 13 节 + masonry.tsx），窄屏退化为单列
    - 信息层级靠字号/字重，不用大写字母、装饰线等模板化手法
    - 字形钉在系统字体栈（SF Pro Text → PingFang SC → …），见 --fd-font-sans；
@@ -126,6 +127,20 @@
      真机被遮挡时只改这一处。 */
   --fd-fab-size: 56px;
   --fd-fab-bottom: 72px;
+
+  /* 页面导航（三 tab）：mobile 吸顶栏 / compact·full 左侧图标栏。
+     选中项用实心 accent 图标片；32px 圆片与 FAB 菜单项同一尺寸语言。
+     侧栏按钮约 63×56（≥44 触控目标），文字 11px；顶栏 56px 高、文字 12px。 */
+  --fd-nav-height: 56px;
+  --fd-nav-disc: 32px;
+  --fd-nav-icon: 18px;
+  --fd-nav-label: 12px;
+  --fd-nav-rail-width: 72px;
+  --fd-nav-rail-target: 56px;
+  --fd-nav-rail-tile: 36px;
+  --fd-nav-rail-icon: 20px;
+  --fd-nav-rail-label: 11px;
+  --fd-nav-motion: 160ms;
 
   /* 动效 */
   --fd-transition-fast: 120ms ease-out;
@@ -870,93 +885,154 @@
 
 /* 仪表盘直系 section、tab 面板内 section、summary-grid / market-grid 内 section：统一的平面卡片壳
    规格：圆角 12 / 零描边 / 单层轻阴影（全端一致，取值见 --fd-card-*） */
-/* ── 页面级 tab 条（主页 / 工作台 / 资产配置）────────────────────────────
-   只有两套导航形态，没有中间的胶囊态：
+/* ── 页面级导航（主页 / 工作台 / 资产配置）────────────────────────────
+   只有两套导航形态，没有中间的胶囊分段态：
    - compact / full（≥768）：左侧图标栏（.finance-side-nav，见下节）
-   - mobile（<768）：吸顶的整幅 top bar（本节的 .finance-tabs）
-   顶栏是全宽、带底部发丝线的主导航，图标 + 文字；选中项靠字重 + 短下划线标识。 ── */
+   - mobile（<768）：吸顶整幅顶栏（本节的 .finance-tabs）
+
+   形态对齐 Material 3 的导航 destination：图标片 + 文字，选中项实心 accent。
+   所有按钮选择器都带 .finance-dashboard 前缀（0,2,0），压过 Obsidian 的
+   button:not(.clickable-icon)（0,1,1）强塞的 width/padding/灰底/input-shadow。
+   图标片常驻占位，状态切换只换背景与颜色，不产生布局位移。 ── */
 .finance-tabs {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
+  align-items: stretch;
   gap: 0;
   box-sizing: border-box;
   /* 负边距抵消页面 16px 左右留白，让栏贴住容器边缘；
-     顶部留白由栏接管（mobile 的 padding-top 为 0，见 13 节） */
+     顶部留白由页面 padding 提供，滚动后贴顶 */
   margin: 0 calc(-1 * var(--fd-space-4)) var(--fd-block-gap);
   padding: 0;
+  overflow: hidden;
   border-radius: 0;
   /* 必须是不透明底色：滚动时卡片从栏下穿过，不能透出来 */
   background: var(--fd-page-bg);
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.finance-tab {
+/* 整项都是可点区域：固定 56px 高 + flex 等宽，320px 下每项约 106px。
+   图标在左、文字在右；320px 下英文长标签（Allocation / Workbench）仍能放下。 */
+.finance-dashboard .finance-tab {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  flex: 1 1 0;
-  gap: 6px;
+  gap: var(--fd-space-1);
+  box-sizing: border-box;
+  width: auto;
   min-width: 0;
-  min-height: 48px;
-  margin-bottom: 0;
-  padding: 0 var(--fd-space-1);
+  height: auto;
+  min-height: var(--fd-nav-height);
+  margin: 0;
+  padding: 0 2px;
   border: none;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font-size: 14px;
+  font-family: var(--fd-font-sans);
+  font-size: var(--fd-nav-label);
   font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--fd-transition-fast);
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: color var(--fd-nav-motion) ease-out;
 }
 
-.finance-tab:hover {
+.finance-dashboard .finance-tab:hover {
   background: transparent;
   color: var(--text-normal);
 }
 
-/* 选中：文字提亮加粗 + 底部短横线。文字用 text-normal（accent 在浅色底上
-   对比度不足 4.5:1），accent 只承担下划线这层纯视觉提示。 */
-.finance-tab.is-active {
+/* 选中：文字提亮加粗，指示由 32px 实心 accent 圆片承担。
+   文字用 text-normal（accent 在浅色底上不足 4.5:1），accent 只做图标片背景。 */
+.finance-dashboard .finance-tab.is-active {
   background: transparent;
   box-shadow: none;
   color: var(--text-normal);
   font-weight: 600;
 }
 
-.finance-tab.is-active::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 24px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--fd-accent);
-  transform: translateX(-50%);
-}
-
-.finance-tab:focus-visible {
-  outline: 2px solid var(--fd-accent);
-  outline-offset: -4px;
-}
-
-/* 顶栏图标：16px，与文字同轴；按钮本身有文字标签，图标用于快速识别 */
-.finance-tab .finance-icon {
+.finance-dashboard .finance-tab-icon {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 0 0 var(--fd-nav-disc);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--fd-nav-disc);
+  height: var(--fd-nav-disc);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  line-height: 0;
+  transition: background-color var(--fd-nav-motion) ease-out,
+    color var(--fd-nav-motion) ease-out;
 }
 
-.finance-tab .finance-icon svg {
-  width: 16px;
-  height: 16px;
+.finance-dashboard .finance-tab:hover .finance-tab-icon {
+  background: var(--fd-track);
+  color: var(--text-normal);
+}
+
+.finance-dashboard .finance-tab.is-active .finance-tab-icon {
+  background: var(--fd-accent);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-dashboard .finance-tab.is-active:hover .finance-tab-icon {
+  background: var(--fd-accent-strong);
+  color: var(--fd-accent-contrast);
+}
+
+/* 触屏按下反馈：不依赖 hover，按下时给轨道色；选中项保持 accent */
+.finance-dashboard .finance-tab:active .finance-tab-icon {
+  background: var(--fd-track);
+  color: var(--text-normal);
+}
+
+.finance-dashboard .finance-tab.is-active:active .finance-tab-icon {
+  background: var(--fd-accent-strong);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-dashboard .finance-tab:focus-visible {
+  outline: 2px solid var(--fd-accent);
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+.finance-dashboard .finance-tab-icon .finance-icon {
+  display: inline-flex;
+  line-height: 0;
+}
+
+.finance-dashboard .finance-tab-icon svg {
+  width: var(--fd-nav-icon);
+  height: var(--fd-nav-icon);
   color: currentColor;
+}
+
+.finance-dashboard .finance-tab-initial {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* 标签参与可访问名；窄屏允许省略，但 320px 下中英文都应完整显示 */
+.finance-dashboard .finance-tab-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -1032,19 +1108,33 @@
   overscroll-behavior: contain;
 }
 
+/* ════════════════════════════════════════════════════════════
+   侧边导航（compact / full：主页 / 工作台 / 资产配置）
+
+   72px 宽，贴住叶子左 / 上 / 下沿；每项「36px 图标块 + 11px 文字」，
+   整个按钮约 63×56 可点。选中项只让图标块实心 accent，文字用 text-normal
+   而非 accent（浅色下 accent 对页面底不足 4.5:1）。
+   ════════════════════════════════════════════════════════════ */
 .finance-side-nav {
   display: flex;
-  flex: 0 0 56px;
+  flex: 0 0 var(--fd-nav-rail-width);
   flex-direction: column;
   align-items: center;
   align-self: stretch;
-  gap: 6px;
   box-sizing: border-box;
-  width: 56px;
+  width: var(--fd-nav-rail-width);
   /* 首个图标与主内容顶部对齐（两侧都是 16px） */
-  padding: var(--fd-space-4) 0;
+  padding: var(--fd-space-4) var(--fd-space-1);
   background: var(--background-primary);
   border-right: 1px solid var(--background-modifier-border);
+}
+
+.finance-side-nav-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--fd-space-2);
+  width: 100%;
 }
 
 /* full / compact：栏体从页面留白里伸出去，贴住视图的左 / 上 / 下沿
@@ -1055,59 +1145,125 @@
     calc(-1 * var(--fd-space-4));
 }
 
-.finance-side-nav .finance-side-nav-btn {
-  display: inline-flex;
-  flex: 0 0 36px;
+/* 按钮本身是约 63×56 的完整触控目标；选中背景交给内部 36px 图标块，
+   避免整块按钮都染成蓝色。 */
+.finance-dashboard .finance-side-nav .finance-side-nav-btn {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   box-sizing: border-box;
-  width: 36px;
-  height: 36px;
-  aspect-ratio: 1 / 1;
-  padding: 0;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--fd-nav-rail-target);
+  margin: 0;
+  padding: 2px 0;
   border: none;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
+  font-family: var(--fd-font-sans);
+  font-size: var(--fd-nav-rail-label);
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
-  transition: background-color var(--fd-transition-fast),
-    color var(--fd-transition-fast);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: color var(--fd-nav-motion) ease-out;
 }
 
-.finance-side-nav .finance-side-nav-btn:hover {
+.finance-dashboard .finance-side-nav .finance-side-nav-btn:hover {
+  background: transparent;
+  color: var(--text-normal);
+}
+
+.finance-dashboard .finance-side-nav .finance-side-nav-btn.is-active {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+/* 图标块：36px，选中实心 accent；未选中透明。保留原来的蓝色方块识别符号。 */
+.finance-dashboard .finance-side-nav-icon {
+  display: inline-flex;
+  flex: 0 0 var(--fd-nav-rail-tile);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--fd-nav-rail-tile);
+  height: var(--fd-nav-rail-tile);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  line-height: 0;
+  transition: background-color var(--fd-nav-motion) ease-out,
+    color var(--fd-nav-motion) ease-out;
+}
+
+.finance-dashboard .finance-side-nav .finance-side-nav-btn:hover
+  .finance-side-nav-icon {
   background: var(--fd-track);
   color: var(--text-normal);
 }
 
-/* 高亮是 36×36 的实心蓝色方块；非高亮透明、中性灰 */
-.finance-side-nav .finance-side-nav-btn.is-active {
+.finance-dashboard .finance-side-nav .finance-side-nav-btn.is-active
+  .finance-side-nav-icon {
   background: var(--fd-accent);
   color: var(--fd-accent-contrast);
 }
 
-.finance-side-nav .finance-side-nav-btn.is-active:hover {
+.finance-dashboard .finance-side-nav .finance-side-nav-btn.is-active:hover
+  .finance-side-nav-icon {
   background: var(--fd-accent-strong);
   color: var(--fd-accent-contrast);
 }
 
-.finance-side-nav .finance-side-nav-btn:focus-visible {
+.finance-dashboard .finance-side-nav .finance-side-nav-btn:active
+  .finance-side-nav-icon {
+  background: var(--fd-track);
+  color: var(--text-normal);
+}
+
+.finance-dashboard
+  .finance-side-nav
+  .finance-side-nav-btn.is-active:active
+  .finance-side-nav-icon {
+  background: var(--fd-accent-strong);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-dashboard .finance-side-nav .finance-side-nav-btn:focus-visible {
   outline: 2px solid var(--fd-accent);
   outline-offset: 2px;
 }
 
-.finance-side-nav .finance-side-nav-btn .finance-icon {
-  font-size: 20px;
+.finance-dashboard .finance-side-nav-icon .finance-icon {
+  display: inline-flex;
+  line-height: 0;
 }
 
-.finance-side-nav .finance-side-nav-btn svg {
-  width: 20px;
-  height: 20px;
+.finance-dashboard .finance-side-nav-icon svg {
+  width: var(--fd-nav-rail-icon);
+  height: var(--fd-nav-rail-icon);
+  color: currentColor;
 }
 
-.finance-side-nav-initial {
+.finance-dashboard .finance-side-nav-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finance-dashboard .finance-side-nav-initial {
   font-size: 14px;
   font-weight: 600;
+  line-height: 1;
 }
 
 /* 隐藏面板仍保留在 DOM 中：切回时不丢卡内的筛选 / 展开状态 */
@@ -2418,6 +2574,47 @@
   .finance-dashboard .finance-fab-item:hover {
     background: var(--background-primary);
   }
+
+  /* 导航在触屏上不保留 hover 残影；:active 仍提供按下反馈 */
+  .finance-dashboard .finance-tab:hover {
+    color: var(--text-muted);
+  }
+
+  .finance-dashboard .finance-tab:hover .finance-tab-icon {
+    background: transparent;
+    color: var(--text-muted);
+  }
+
+  .finance-dashboard .finance-tab.is-active:hover {
+    color: var(--text-normal);
+  }
+
+  .finance-dashboard .finance-tab.is-active:hover .finance-tab-icon {
+    background: var(--fd-accent);
+    color: var(--fd-accent-contrast);
+  }
+
+  .finance-dashboard .finance-side-nav .finance-side-nav-btn:hover {
+    color: var(--text-muted);
+  }
+
+  .finance-dashboard .finance-side-nav .finance-side-nav-btn:hover
+    .finance-side-nav-icon {
+    background: transparent;
+    color: var(--text-muted);
+  }
+
+  .finance-dashboard .finance-side-nav .finance-side-nav-btn.is-active:hover {
+    color: var(--text-normal);
+  }
+
+  .finance-dashboard
+    .finance-side-nav
+    .finance-side-nav-btn.is-active:hover
+    .finance-side-nav-icon {
+    background: var(--fd-accent);
+    color: var(--fd-accent-contrast);
+  }
 }
 
 /* 删除按钮在可 hover 设备上的语义反馈 */
@@ -2481,6 +2678,8 @@
 
 /* 打印 */
 @media print {
+  .finance-tabs,
+  .finance-side-nav,
   .finance-actions,
   .finance-filter-bar,
   .finance-btn-small,

@@ -65,7 +65,7 @@ export function HoldingTrackerSection({
       key: "name",
       header: t("holdingTracker.col.name"),
       cell: (r) => (
-        <span className="finance-holding-name">
+        <span className="finance-holding-name finance-ht-name">
           {r.name}
           <span className="finance-holding-symbol">
             {r.symbol} · {r.currency}

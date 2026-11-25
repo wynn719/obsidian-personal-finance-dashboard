@@ -36,7 +36,7 @@ const DIVIDENDS = [
   { id: "dv-3", date: "2026-03-15", stockName: "甲", amount: 2 },
 ];
 
-function createStore({ snapshots, cashFlows, dividends }) {
+function createStore({ snapshots, cashFlows, dividends, recurring = [] }) {
   const sortedSnapshots = [...snapshots].sort((a, b) =>
     a.month.localeCompare(b.month),
   );
@@ -57,6 +57,7 @@ function createStore({ snapshots, cashFlows, dividends }) {
       cashFlows.filter((r) => r.date.startsWith(month)),
     getDividendRecordsInRange: (range) =>
       dividends.filter((r) => inRange(r.date.substring(0, 7), range)),
+    getRecurringExpenses: () => recurring,
   };
 }
 
@@ -65,6 +66,26 @@ const calculator = new FinanceCalculator(
     snapshots: SNAPSHOTS,
     cashFlows: CASH_FLOWS,
     dividends: DIVIDENDS,
+  }),
+);
+
+const RECURRING = [
+  {
+    id: "rec-1",
+    name: "订阅",
+    amount: 10,
+    category: "订阅",
+    frequency: "monthly",
+    startDate: "2026-01-10",
+  },
+];
+
+const recurringCalculator = new FinanceCalculator(
+  createStore({
+    snapshots: SNAPSHOTS,
+    cashFlows: CASH_FLOWS,
+    dividends: DIVIDENDS,
+    recurring: RECURRING,
   }),
 );
 
@@ -192,6 +213,45 @@ test("getAllCategoriesForRange unions categories in the period", () => {
     }),
     [],
   );
+});
+
+test("recurring rules are merged into period and monthly expense totals", () => {
+  const metrics = recurringCalculator.getPeriodMetrics({
+    start: "2026-01",
+    end: "2026-03",
+  });
+  assert.equal(metrics.periodExpense, 53);
+  assert.equal(metrics.periodSurplus, 7);
+
+  const cash = recurringCalculator.getMonthlyCashFlowForRange({
+    start: "2026-01",
+    end: "2026-03",
+  });
+  assert.deepEqual(
+    cash.map((row) => [row.month, row.expense, row.netCashFlow]),
+    [
+      ["2026-01", 15, -5],
+      ["2026-02", 18, 2],
+      ["2026-03", 20, 10],
+    ],
+  );
+
+  const overview = recurringCalculator.getMonthlyOverview(
+    { incomeCategories: ["工资"], expenseCategories: [], assetCategories: [] },
+    { start: "2026-02", end: "2026-03" },
+  );
+  // Investment return = asset change − net cash flow, so the recurring
+  // charges must reduce it too.
+  close(overview[0].investmentReturn, 18);
+  close(overview[1].investmentReturn, 20);
+});
+
+test("periods before the first recurring charge are unaffected", () => {
+  const metrics = recurringCalculator.getPeriodMetrics({
+    start: "2025-12",
+    end: "2025-12",
+  });
+  assert.equal(metrics.periodExpense, 0);
 });
 
 function close(actual, expected, epsilon = 1e-4) {

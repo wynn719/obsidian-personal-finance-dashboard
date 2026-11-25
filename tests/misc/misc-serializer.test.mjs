@@ -193,3 +193,91 @@ test("round-trips a negative diluted cost through Misc.md", () => {
   assert.equal(parsed.costPrice, -8.5);
   assert.equal(parsed.quoteTime, "2026-09-09T07:48:33.686Z");
 });
+
+test("round-trips recurring expense rules through Misc.md", () => {
+  const data = {
+    stockHoldings: [],
+    recurringExpenses: [
+      {
+        id: "r1",
+        name: "iCloud 存储",
+        amount: 6,
+        category: "订阅",
+        frequency: "monthly",
+        startDate: "2025-01-15",
+      },
+      {
+        id: "r2",
+        name: "健身房",
+        amount: 120,
+        category: "健身",
+        frequency: "weekly",
+        startDate: "2025-03-03",
+        endDate: "2026-06-30",
+        note: "年卡",
+      },
+    ],
+  };
+
+  const markdown = MiscMarkdownSerializer.serialize(data);
+  assert.match(markdown, /# Recurring Expenses/);
+  assert.match(markdown, /\| monthly \| 2025-01-15 \| {2}\| {2}\|/);
+
+  const parsed = MiscMarkdownParser.parse(markdown);
+  assert.equal(parsed.recurringExpenses.length, 2);
+
+  const icloud = parsed.recurringExpenses.find((r) => r.name === "iCloud 存储");
+  assert.equal(icloud.amount, 6);
+  assert.equal(icloud.category, "订阅");
+  assert.equal(icloud.frequency, "monthly");
+  assert.equal(icloud.startDate, "2025-01-15");
+  assert.equal(icloud.endDate, undefined);
+  assert.equal(icloud.note, undefined);
+
+  const gym = parsed.recurringExpenses.find((r) => r.name === "健身房");
+  assert.equal(gym.frequency, "weekly");
+  assert.equal(gym.endDate, "2026-06-30");
+  assert.equal(gym.note, "年卡");
+});
+
+test("accepts Chinese section titles and frequency labels", () => {
+  const markdown = [
+    "# 经常性支出",
+    "",
+    "| Name | Amount | Category | Frequency | StartDate | EndDate | Note |",
+    "|------|--------|----------|-----------|-----------|---------|------|",
+    "| 房租 | 5500 | 房租 | 每月 | 2026-01-01 |  |  |",
+    "| 保洁 | 120 | 家政 | 每周 | 2026-01-03 | 2026-12-31 |  |",
+    "",
+  ].join("\n");
+
+  const parsed = MiscMarkdownParser.parse(markdown);
+  assert.deepEqual(
+    parsed.recurringExpenses.map((r) => [r.name, r.frequency]),
+    [
+      ["房租", "monthly"],
+      ["保洁", "weekly"],
+    ],
+  );
+});
+
+test("skips broken recurring rows and leaves old files without the section empty", () => {
+  const broken = [
+    "# Recurring Expenses",
+    "",
+    "| Name | Amount | Category | Frequency | StartDate | EndDate | Note |",
+    "|------|--------|----------|-----------|-----------|---------|------|",
+    "|  | 10 | 订阅 | monthly | 2026-01-01 |  |  |",
+    "| 零元 | 0 | 订阅 | monthly | 2026-01-01 |  |  |",
+    "| 怪频率 | 10 | 订阅 | yearly | 2026-01-01 |  |  |",
+    "| 反向 | 10 | 订阅 | monthly | 2026-05-01 | 2026-01-01 |  |",
+    "| 正常 | 10 | 订阅 | monthly | 2026-01-01 |  |  |",
+    "",
+  ].join("\n");
+
+  const parsed = MiscMarkdownParser.parse(broken);
+  assert.equal(parsed.recurringExpenses.length, 1);
+  assert.equal(parsed.recurringExpenses[0].name, "正常");
+
+  assert.equal(MiscMarkdownParser.parse(LEGACY_MISC).recurringExpenses, undefined);
+});

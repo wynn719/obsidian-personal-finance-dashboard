@@ -12,8 +12,11 @@ import {
   IndexSignalZone,
   DividendYieldRow,
   EtfPremiumRow,
+  RecurringExpense,
+  RecurringFrequency,
 } from "./models";
 import { generateId, roundAmount } from "./utils";
+import { isValidDateString } from "./recurring";
 import type { MonthRange } from "./period";
 
 const DEFAULT_DATA_FOLDER = "Finance";
@@ -63,6 +66,9 @@ export function convertCurrency(
  * | Date | Stock | Amount | Note |
  * |------|-------|--------|------|
  * | 2025-06-15 | 五粮液 | 2578 | 五粮液第一次分红 |
+ *
+ * Non-yearly data (holdings, recurring-expense rules, signal caches) lives in
+ * the standalone Misc file — see the MiscMarkdownParser section below.
  */
 export class DataStore {
   private dataByYear: Map<string, FinanceData> = new Map();
@@ -470,6 +476,49 @@ export class DataStore {
     this.miscData.stockHoldings = this.miscData.stockHoldings.filter(
       (h) => h.id !== id,
     );
+    await this.saveMisc();
+    this.notifyChange();
+  }
+
+  // ------------------------------------------------------------
+  // Recurring expenses (rules expanded at read time, never written
+  // to the yearly cash-flow tables)
+  // ------------------------------------------------------------
+
+  /** Every recurring-expense rule, stable order for the card */
+  getRecurringExpenses(): RecurringExpense[] {
+    return [...(this.miscData.recurringExpenses ?? [])].sort(
+      (a, b) =>
+        a.startDate.localeCompare(b.startDate) ||
+        a.name.localeCompare(b.name),
+    );
+  }
+
+  async addRecurringExpense(rule: RecurringExpense): Promise<void> {
+    if (!this.miscData.recurringExpenses) {
+      this.miscData.recurringExpenses = [];
+    }
+    this.miscData.recurringExpenses.push(rule);
+    await this.saveMisc();
+    this.notifyChange();
+  }
+
+  async updateRecurringExpense(rule: RecurringExpense): Promise<void> {
+    const rules = this.miscData.recurringExpenses ?? [];
+    const index = rules.findIndex((r) => r.id === rule.id);
+    if (index < 0) return;
+
+    rules[index] = rule;
+    await this.saveMisc();
+    this.notifyChange();
+  }
+
+  async deleteRecurringExpense(id: string): Promise<void> {
+    const rules = this.miscData.recurringExpenses ?? [];
+    const next = rules.filter((r) => r.id !== id);
+    if (next.length === rules.length) return;
+
+    this.miscData.recurringExpenses = next;
     await this.saveMisc();
     this.notifyChange();
   }
@@ -1134,6 +1183,12 @@ class MarkdownSerializer {
 //   | 五粮液 | 257800 | 000858 | 3600 | 71.83 | 0.79 | CNY | 1 | -8.5 | 2026-09-01T16:00:00+08:00 |
 //   (CostPrice is the per-share diluted cost; it may be negative or zero.)
 //
+//   # Recurring Expenses
+//   | Name | Amount | Category | Frequency | StartDate | EndDate | Note |
+//   |------|--------|----------|-----------|-----------|---------|------|
+//   | iCloud 存储 | 6 | 订阅 | monthly | 2025-01-15 |  |  |
+//   (Frequency is weekly / monthly; EndDate blank = ongoing.)
+//
 //   # Index Signal
 //   | IndexCode | Name | TradeDate | Close | MA250 | Deviation% | Zone | UpdatedAt |
 //
@@ -1300,6 +1355,54 @@ function parseHoldingRows(lines: string[]): StockHolding[] {
   return holdings;
 }
 
+/** Parse the `# Recurring Expenses` section */
+function parseRecurringExpenseRows(lines: string[]): RecurringExpense[] {
+  const rules: RecurringExpense[] = [];
+
+  // Name | Amount | Category | Frequency | StartDate | EndDate | Note
+  for (const cells of extractTableRows(lines)) {
+    if (cells.length < 5) continue;
+
+    const name = cells[0].trim();
+    const amount = roundAmount(parseFloat(cells[1]) || 0);
+    const category = cells[2].trim();
+    const frequency = parseRecurringFrequency(cells[3]);
+    const startDate = cells[4].trim();
+    const endDate = cells[5]?.trim() || undefined;
+    const note = cells[6]?.trim() || undefined;
+
+    if (!name || !category || !frequency) continue;
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    if (!isValidDateString(startDate)) continue;
+    // An end date earlier than the first charge is a broken row, not "ongoing"
+    if (endDate && !isValidDateString(endDate)) continue;
+    if (endDate && endDate < startDate) continue;
+
+    rules.push({
+      id: generateId(),
+      name,
+      amount,
+      category,
+      frequency,
+      startDate,
+      endDate,
+      note,
+    });
+  }
+
+  return rules;
+}
+
+/** Accept English and Chinese frequency labels; unknown values are rejected */
+function parseRecurringFrequency(
+  raw: string,
+): RecurringFrequency | null {
+  const value = raw.trim().toLowerCase();
+  if (value === "weekly" || value === "每周") return "weekly";
+  if (value === "monthly" || value === "每月") return "monthly";
+  return null;
+}
+
 /** Parse the `# Index Signal` section (a single data row) */
 function parseIndexSignalRows(lines: string[]): IndexSignal | null {
   const rows = extractTableRows(lines);
@@ -1398,6 +1501,11 @@ export class MiscMarkdownParser {
       if (title.includes("Stock Holdings") || title.includes("股票持仓")) {
         data.stockHoldings = parseHoldingRows(section.lines);
       } else if (
+        title.includes("Recurring Expenses") ||
+        title.includes("经常性支出")
+      ) {
+        data.recurringExpenses = parseRecurringExpenseRows(section.lines);
+      } else if (
         title.includes("Index Signal") ||
         title.includes("指数信号")
       ) {
@@ -1448,6 +1556,30 @@ export class MiscMarkdownSerializer {
           } | ${h.priceChangePercent ?? ""} | ${h.currency ?? "CNY"} | ${
             h.fxRate ?? 1
           } | ${h.costPrice ?? ""} | ${h.quoteTime ?? ""} |`,
+        );
+      }
+      parts.push("");
+    }
+
+    // ---- Recurring expense rules ----
+    if (data.recurringExpenses && data.recurringExpenses.length > 0) {
+      parts.push("# Recurring Expenses\n");
+      parts.push(
+        "| Name | Amount | Category | Frequency | StartDate | EndDate | Note |",
+      );
+      parts.push(
+        "|------|--------|----------|-----------|-----------|---------|------|",
+      );
+      const sorted = [...data.recurringExpenses].sort(
+        (a, b) =>
+          a.startDate.localeCompare(b.startDate) ||
+          a.name.localeCompare(b.name),
+      );
+      for (const rule of sorted) {
+        parts.push(
+          `| ${rule.name} | ${rule.amount} | ${rule.category} | ${
+            rule.frequency
+          } | ${rule.startDate} | ${rule.endDate ?? ""} | ${rule.note ?? ""} |`,
         );
       }
       parts.push("");

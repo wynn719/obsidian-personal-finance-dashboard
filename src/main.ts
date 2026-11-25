@@ -91,6 +91,12 @@ export default class FinanceDashboardPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "add-recurring-expense",
+      name: t("command.addRecurringExpense"),
+      callback: () => void this.openFinanceForm({ kind: "recurring" }),
+    });
+
+    this.addCommand({
       id: "add-stock-holding",
       name: t("command.addHolding"),
       callback: () => void this.openFinanceForm({ kind: "holding" }),

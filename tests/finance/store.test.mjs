@@ -248,3 +248,33 @@ test("quote refresh preserves the holding cost price", async () => {
   assert.match(files.get("Finance/Misc.md"), /\| CostPrice \| UpdatedAt \|/);
   assert.match(files.get("Finance/Misc.md"), /\| 35\.5 \|/);
 });
+
+test("recurring expense rules live in Misc.md and never touch year files", async () => {
+  const { store, files } = await createStore();
+  const rule = {
+    id: "rec-1",
+    name: "订阅",
+    amount: 68,
+    category: "订阅",
+    frequency: "monthly",
+    startDate: "2026-01-15",
+  };
+
+  await store.addRecurringExpense(rule);
+  assert.match(files.get("Finance/Misc.md"), /# Recurring Expenses/);
+  assert.match(files.get("Finance/Misc.md"), /\| 2026-01-15 \| {2}\| {2}\|/);
+  assert.equal(store.getRecurringExpenses().length, 1);
+  assert.doesNotMatch(files.get("Finance/2026.md"), /订阅/);
+
+  await store.updateRecurringExpense({
+    ...rule,
+    amount: 88,
+    endDate: "2026-06-15",
+  });
+  assert.match(files.get("Finance/Misc.md"), /\| 88 \|/);
+  assert.match(files.get("Finance/Misc.md"), /2026-06-15/);
+
+  await store.deleteRecurringExpense("rec-1");
+  assert.equal(store.getRecurringExpenses().length, 0);
+  assert.doesNotMatch(files.get("Finance/Misc.md"), /订阅/);
+});

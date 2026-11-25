@@ -12,6 +12,7 @@ type Filter = "all" | "income" | "expense";
 export function CashFlowDetailsTable({
   records,
   maskNumbers,
+  showRecurringHint,
   onEdit,
   onDelete,
 }: CashFlowDetailsTableProps) {
@@ -104,7 +105,11 @@ export function CashFlowDetailsTable({
 
   return (
     <div className="finance-section finance-cashflow-section">
-      <CardHeader icon="clipboard-list" title={t("cashFlow.title")} />
+      <CardHeader
+        icon="clipboard-list"
+        title={t("cashFlow.title")}
+        meta={showRecurringHint ? t("cashFlow.excludesRecurring") : null}
+      />
       {records.length === 0 ? (
         <p className="finance-empty">{t("cashFlow.empty")}</p>
       ) : (

@@ -2109,6 +2109,17 @@
   display: none;
 }
 
+/* 经常性支出卡片：说明文字单独成行，避免和标题挤在同一行车头上。 */
+.finance-recurring-name {
+  font-weight: 500;
+}
+
+.finance-recurring-footnote {
+  display: block;
+  margin-top: var(--fd-space-2);
+  white-space: normal;
+}
+
 /* —— 瀑布流 ——
    桌面：grid + 逐项量高写行跨度（见 masonry.tsx），gutter 烘进 span，子项 margin 归零。
    手机：退化为单列文档流，间距仍由 --fd-block-gap 提供。 */

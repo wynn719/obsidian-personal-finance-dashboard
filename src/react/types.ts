@@ -6,11 +6,13 @@ import type {
   AssetSnapshot,
   CashFlowRecord,
   DividendRecord,
+  RecurringExpense,
   StockHolding,
   HoldingCurrency,
 } from "../models";
 import type { FinanceFormSpec } from "./forms/form-registry";
 import type { DashboardPeriodController } from "./hooks/use-dashboard-period";
+import type { RecurringRow } from "../recurring";
 import type {
   PeriodDashboardMetrics,
   AllocationRow,
@@ -126,7 +128,20 @@ export interface DividendSummaryTableProps {
 export interface CashFlowDetailsTableProps {
   records: CashFlowRecord[];
   maskNumbers: boolean;
+  /** True when recurring rules exist: the table alone is not the full expense picture */
+  showRecurringHint?: boolean;
   onEdit: (record: CashFlowRecord) => void;
+  onDelete: (id: string) => Promise<void>;
+}
+
+// ===== Recurring expenses =====
+export interface RecurringExpenseSectionProps {
+  rows: RecurringRow[];
+  /** Sum of the expanded charges inside the selected period */
+  periodTotal: number;
+  maskNumbers: boolean;
+  onAdd: () => void;
+  onEdit: (rule: RecurringExpense) => void;
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -146,6 +161,12 @@ export interface CashFlowFormProps {
   existingRecord?: CashFlowRecord;
   /** Default date for a new record (the selected period's end) */
   defaultDate?: string;
+  onClose: () => void;
+}
+export interface RecurringExpenseFormProps {
+  store: DataStore;
+  settings: FinanceSettings;
+  existingRule?: RecurringExpense;
   onClose: () => void;
 }
 export interface DividendFormProps {

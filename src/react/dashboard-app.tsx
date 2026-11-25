@@ -32,6 +32,7 @@ import { AssetAllocationTable } from "./components/asset-allocation";
 import { MonthlyOverviewTable } from "./components/monthly-overview";
 import { DividendSummaryTable } from "./components/dividend-summary";
 import { CashFlowDetailsTable } from "./components/cash-flow-details";
+import { RecurringExpensesSection } from "./components/recurring-expenses";
 import { AccumulationCard } from "./components/accumulation/accumulation-card";
 import { AccumulationModule, type AccScreen } from "./components/accumulation/accumulation-module";
 import { FormPage } from "./forms/form-page";
@@ -44,6 +45,7 @@ import {
 import { t } from "../i18n";
 import { autoRefreshAll } from "../market-refresh";
 import { defaultDateInRange } from "../period";
+import { buildRecurringRows } from "../recurring";
 import { getCurrentDate } from "../utils";
 import type { DashboardAction, FinanceAppProps } from "./types";
 
@@ -234,6 +236,16 @@ function FinanceAppContent({
     calculator.getDividendSummaryForRange(range);
   const cashFlowRecords = [...store.getCashFlowRecordsInRange(range)].sort(
     (a, b) => b.date.localeCompare(a.date),
+  );
+  // 经常性支出：规则存 Misc.md，这里按当前周期展开成每次扣款
+  const recurringRows = buildRecurringRows(
+    store.getRecurringExpenses(),
+    range,
+    getCurrentDate(),
+  );
+  const recurringPeriodTotal = recurringRows.reduce(
+    (sum, row) => sum + row.periodTotal,
+    0,
   );
   const defaultPeriodDate = defaultDateInRange(range, getCurrentDate());
 
@@ -574,9 +586,19 @@ function FinanceAppContent({
               onDeleteMonth={handleDeleteMonth}
             />
 
+            <RecurringExpensesSection
+              rows={recurringRows}
+              periodTotal={recurringPeriodTotal}
+              maskNumbers={maskNumbers}
+              onAdd={() => requestForm({ kind: "recurring" })}
+              onEdit={(rule) => requestForm({ kind: "recurring", rule })}
+              onDelete={(id) => store.deleteRecurringExpense(id)}
+            />
+
             <CashFlowDetailsTable
               records={cashFlowRecords}
               maskNumbers={maskNumbers}
+              showRecurringHint={recurringRows.length > 0}
               onEdit={(record) => requestForm({ kind: "cashflow", record })}
               onDelete={handleDeleteCashFlow}
             />

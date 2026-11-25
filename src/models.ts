@@ -48,6 +48,37 @@ export interface CashFlowRecord {
 }
 
 // ============================================================
+// Recurring Expenses (subscriptions / auto-debits)
+// ============================================================
+
+/** How often a recurring expense is charged */
+export type RecurringFrequency = "weekly" | "monthly";
+
+/**
+ * A recurring expense rule (subscription, auto-debit, rent…).
+ *
+ * Rules are virtual: they live in `Misc.md` and are expanded into charges at
+ * read time — no rows are written to the yearly cash-flow tables. Weekly
+ * charges repeat every 7 days from `startDate`; monthly charges fall on the
+ * same day-of-month (`startDate`), clamped to the last day of shorter months.
+ */
+export interface RecurringExpense {
+  id: string;
+  /** Display name, e.g. "iCloud 存储" */
+  name: string;
+  /** Amount per charge (positive) */
+  amount: number;
+  /** Expense category, e.g. "房租", "订阅" */
+  category: string;
+  frequency: RecurringFrequency;
+  /** First charge date, "YYYY-MM-DD" */
+  startDate: string;
+  /** Last charge date (inclusive); omitted = ongoing */
+  endDate?: string;
+  note?: string;
+}
+
+// ============================================================
 // Dividend Records
 // ============================================================
 
@@ -170,6 +201,8 @@ export interface EtfPremiumRow {
 /** Container for the standalone Misc data file (extensible: one `#` section per data type) */
 export interface MiscData {
   stockHoldings: StockHolding[];
+  /** Recurring expense rules (subscriptions / auto-debits) */
+  recurringExpenses?: RecurringExpense[];
   /** Cached MA250 strategy signal (single index) */
   indexSignal?: IndexSignal;
   /** Cached TTM dividend yield tracker rows */

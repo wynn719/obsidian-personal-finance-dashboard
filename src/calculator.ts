@@ -5,6 +5,10 @@ import {
   normalizeRange,
   type MonthRange,
 } from "./period";
+import {
+  recurringExpenseForMonth,
+  recurringExpenseTotal,
+} from "./recurring";
 
 // ============================================================
 // Computed result types
@@ -101,9 +105,16 @@ export class FinanceCalculator {
     const periodIncome = cashFlows
       .filter((r) => r.type === "income")
       .reduce((sum, r) => sum + r.amount, 0);
-    const periodExpense = cashFlows
-      .filter((r) => r.type === "expense")
-      .reduce((sum, r) => sum + r.amount, 0);
+    // Recurring rules are virtual charges: merge them into the expense total
+    // so the metrics match what the user actually paid.
+    const recurringExpense = recurringExpenseTotal(
+      this.store.getRecurringExpenses(),
+      normalized,
+    );
+    const periodExpense =
+      cashFlows
+        .filter((r) => r.type === "expense")
+        .reduce((sum, r) => sum + r.amount, 0) + recurringExpense;
     const periodDividends = this.store
       .getDividendRecordsInRange(normalized)
       .reduce((sum, r) => sum + r.amount, 0);
@@ -178,6 +189,7 @@ export class FinanceCalculator {
 
     // Use the first income category as "salary" category, fallback to "工资"
     const salaryCategory = settings?.incomeCategories?.[0] ?? "工资";
+    const recurringRules = this.store.getRecurringExpenses();
 
     return snapshots.map((snapshot, idx) => {
       const cashFlows = this.store.getCashFlowByMonth(snapshot.month);
@@ -192,9 +204,11 @@ export class FinanceCalculator {
         idx > 0 ? snapshots[idx - 1] : baseline[baseline.length - 1];
       const prevTotal = prevSnapshot?.totalAssets ?? null;
 
-      const totalExpense = cashFlows
-        .filter((r) => r.type === "expense")
-        .reduce((sum, r) => sum + r.amount, 0);
+      const totalExpense =
+        cashFlows
+          .filter((r) => r.type === "expense")
+          .reduce((sum, r) => sum + r.amount, 0) +
+        recurringExpenseForMonth(recurringRules, snapshot.month);
       const netCashFlow = salaryIncome + otherIncome - totalExpense;
 
       let momPercent: number | null = null;
@@ -230,14 +244,17 @@ export class FinanceCalculator {
   // ----------------------------------------------------------
 
   getMonthlyCashFlowForRange(range: MonthRange): MonthlyCashFlowRow[] {
+    const recurringRules = this.store.getRecurringExpenses();
     return listMonths(normalizeRange(range)).map((month) => {
       const records = this.store.getCashFlowByMonth(month);
       const income = records
         .filter((r) => r.type === "income")
         .reduce((sum, r) => sum + r.amount, 0);
-      const expense = records
-        .filter((r) => r.type === "expense")
-        .reduce((sum, r) => sum + r.amount, 0);
+      const expense =
+        records
+          .filter((r) => r.type === "expense")
+          .reduce((sum, r) => sum + r.amount, 0) +
+        recurringExpenseForMonth(recurringRules, month);
 
       return { month, income, expense, netCashFlow: income - expense };
     });

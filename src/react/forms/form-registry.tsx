@@ -11,6 +11,7 @@ import type {
   CashFlowType,
   DividendRecord,
   FinanceSettings,
+  RecurringExpense,
   StockHolding,
 } from "../../models";
 import { t } from "../../i18n";
@@ -21,6 +22,7 @@ import { AssetSnapshotForm } from "./asset-snapshot-form";
 import { CashFlowForm } from "./cash-flow-form";
 import { DividendForm } from "./dividend-form";
 import { HoldingForm } from "./holding-form";
+import { RecurringExpenseForm } from "./recurring-expense-form";
 
 /**
  * 所有「增删改」表单的统一描述。
@@ -38,6 +40,7 @@ export type FinanceFormSpec =
       defaultDate?: string;
     }
   | { kind: "dividend"; record?: DividendRecord; defaultDate?: string }
+  | { kind: "recurring"; rule?: RecurringExpense }
   | { kind: "holding"; holding?: StockHolding }
   | { kind: "holdings" }
   | { kind: "accumulation-plan"; plan?: AccumulationPlan }
@@ -71,6 +74,10 @@ export function financeFormTitle(spec: FinanceFormSpec): string {
       return spec.record
         ? t("modal.dividend.titleEdit")
         : t("modal.dividend.titleAdd");
+    case "recurring":
+      return spec.rule
+        ? t("modal.recurring.titleEdit")
+        : t("modal.recurring.titleAdd");
     case "holding":
       return spec.holding
         ? t("modal.holding.titleEdit")
@@ -120,6 +127,15 @@ export function renderFinanceForm(
           store={store}
           existingRecord={spec.record}
           defaultDate={spec.defaultDate}
+          onClose={onClose}
+        />
+      );
+    case "recurring":
+      return (
+        <RecurringExpenseForm
+          store={store}
+          settings={settings}
+          existingRule={spec.rule}
           onClose={onClose}
         />
       );

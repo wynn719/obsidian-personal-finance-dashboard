@@ -115,6 +115,32 @@ interface TranslationStrings {
   "cashFlow.type.expense": string;
   "cashFlow.deleteConfirm": string;
   "cashFlow.showingRecords": string;
+  "cashFlow.excludesRecurring": string;
+
+  // Recurring expenses (rules expanded into charges)
+  "recurring.title": string;
+  "recurring.empty": string;
+  "recurring.add": string;
+  "recurring.meta.count": string;
+  "recurring.meta.included": string;
+  "recurring.periodTotal": string;
+  "recurring.col.name": string;
+  "recurring.col.category": string;
+  "recurring.col.frequency": string;
+  "recurring.col.amount": string;
+  "recurring.col.count": string;
+  "recurring.col.total": string;
+  "recurring.col.next": string;
+  "recurring.col.status": string;
+  "recurring.col.actions": string;
+  "recurring.frequency.weekly": string;
+  "recurring.frequency.monthly": string;
+  "recurring.status.active": string;
+  "recurring.status.upcoming": string;
+  "recurring.status.ended": string;
+  "recurring.never": string;
+  "recurring.countUnit": string;
+  "recurring.deleteConfirm": string;
 
   // Asset snapshot modal
   "modal.snapshot.titleAdd": string;
@@ -153,6 +179,32 @@ interface TranslationStrings {
   "modal.cashFlow.invalidCategory": string;
   "modal.cashFlow.savedIncome": string;
   "modal.cashFlow.savedExpense": string;
+
+  // Recurring expense modal
+  "modal.recurring.titleAdd": string;
+  "modal.recurring.titleEdit": string;
+  "modal.recurring.name": string;
+  "modal.recurring.namePlaceholder": string;
+  "modal.recurring.amount": string;
+  "modal.recurring.amountPlaceholder": string;
+  "modal.recurring.category": string;
+  "modal.recurring.categorySelect": string;
+  "modal.recurring.frequency": string;
+  "modal.recurring.frequencyWeekly": string;
+  "modal.recurring.frequencyMonthly": string;
+  "modal.recurring.startDate": string;
+  "modal.recurring.startDateHint": string;
+  "modal.recurring.endDate": string;
+  "modal.recurring.endDateHint": string;
+  "modal.recurring.note": string;
+  "modal.recurring.notePlaceholder": string;
+  "modal.recurring.save": string;
+  "modal.recurring.invalidName": string;
+  "modal.recurring.invalidAmount": string;
+  "modal.recurring.invalidCategory": string;
+  "modal.recurring.invalidStartDate": string;
+  "modal.recurring.invalidEndDate": string;
+  "modal.recurring.saved": string;
 
   // Dividend modal
   "modal.dividend.titleAdd": string;
@@ -511,6 +563,7 @@ interface TranslationStrings {
   "command.refreshData": string;
   "command.addHolding": string;
   "command.addAccumulationPlan": string;
+  "command.addRecurringExpense": string;
   "ribbon.openDashboard": string;
 
   // Year selector
@@ -661,6 +714,33 @@ const en: TranslationStrings = {
   "cashFlow.type.expense": "Expense",
   "cashFlow.deleteConfirm": "Delete this record?",
   "cashFlow.showingRecords": "Showing 50 of {count} records",
+  "cashFlow.excludesRecurring": "Excludes recurring expenses",
+
+  // Recurring expenses
+  "recurring.title": "Recurring Expenses",
+  "recurring.empty": "No recurring expenses yet.",
+  "recurring.add": "Add Recurring Expense",
+  "recurring.meta.count": "{count} rules",
+  "recurring.meta.included": "Included in expense total",
+  "recurring.periodTotal": "Period total",
+  "recurring.col.name": "Name",
+  "recurring.col.category": "Category",
+  "recurring.col.frequency": "Frequency",
+  "recurring.col.amount": "Amount",
+  "recurring.col.count": "Charges",
+  "recurring.col.total": "Period Total",
+  "recurring.col.next": "Next Charge",
+  "recurring.col.status": "Status",
+  "recurring.col.actions": "Actions",
+  "recurring.frequency.weekly": "Weekly",
+  "recurring.frequency.monthly": "Monthly",
+  "recurring.status.active": "Active",
+  "recurring.status.upcoming": "Upcoming",
+  "recurring.status.ended": "Ended",
+  "recurring.never": "—",
+  "recurring.countUnit": "{count} times",
+  "recurring.deleteConfirm":
+    "Delete this rule? Past periods will lose these charges too. Consider setting an end date instead.",
 
   // Asset snapshot modal
   "modal.snapshot.titleAdd": "Add Asset Snapshot",
@@ -700,6 +780,35 @@ const en: TranslationStrings = {
   "modal.cashFlow.invalidCategory": "Please select a category",
   "modal.cashFlow.savedIncome": "Income record saved!",
   "modal.cashFlow.savedExpense": "Expense record saved!",
+
+  // Recurring expense modal
+  "modal.recurring.titleAdd": "Add Recurring Expense",
+  "modal.recurring.titleEdit": "Edit Recurring Expense",
+  "modal.recurring.name": "Name",
+  "modal.recurring.namePlaceholder": "e.g. iCloud storage",
+  "modal.recurring.amount": "Amount per Charge",
+  "modal.recurring.amountPlaceholder": "Enter amount",
+  "modal.recurring.category": "Category",
+  "modal.recurring.categorySelect": "-- Select --",
+  "modal.recurring.frequency": "Frequency",
+  "modal.recurring.frequencyWeekly": "Weekly",
+  "modal.recurring.frequencyMonthly": "Monthly",
+  "modal.recurring.startDate": "First Charge Date",
+  "modal.recurring.startDateHint":
+    "Monthly repeats on this day; weekly repeats every 7 days from this date",
+  "modal.recurring.endDate": "End Date (optional)",
+  "modal.recurring.endDateHint":
+    "Last charge date; leave blank to keep it ongoing",
+  "modal.recurring.note": "Note",
+  "modal.recurring.notePlaceholder": "Optional note",
+  "modal.recurring.save": "Save",
+  "modal.recurring.invalidName": "Please enter a name",
+  "modal.recurring.invalidAmount": "Please enter a valid positive amount",
+  "modal.recurring.invalidCategory": "Please select a category",
+  "modal.recurring.invalidStartDate": "Please select the first charge date",
+  "modal.recurring.invalidEndDate":
+    "End date cannot be earlier than the first charge date",
+  "modal.recurring.saved": "Recurring expense saved!",
 
   // Dividend modal
   "modal.dividend.titleAdd": "Add Dividend",
@@ -1069,6 +1178,7 @@ const en: TranslationStrings = {
   "command.refreshData": "Refresh Finance Data",
   "command.addHolding": "Add Stock Holding",
   "command.addAccumulationPlan": "New Accumulation Plan",
+  "command.addRecurringExpense": "Add Recurring Expense",
   "ribbon.openDashboard": "Open Finance Dashboard",
 
   // Year selector
@@ -1225,6 +1335,33 @@ const zh: TranslationStrings = {
   "cashFlow.type.expense": "支出",
   "cashFlow.deleteConfirm": "确定删除这条记录吗？",
   "cashFlow.showingRecords": "显示 {count} 条记录中的前 50 条",
+  "cashFlow.excludesRecurring": "不含经常性支出",
+
+  // Recurring expenses
+  "recurring.title": "经常性支出",
+  "recurring.empty": "还没有经常性支出规则。",
+  "recurring.add": "新增经常性支出",
+  "recurring.meta.count": "{count} 条规则",
+  "recurring.meta.included": "已计入支出合计",
+  "recurring.periodTotal": "本期合计",
+  "recurring.col.name": "名称",
+  "recurring.col.category": "分类",
+  "recurring.col.frequency": "频率",
+  "recurring.col.amount": "每次金额",
+  "recurring.col.count": "本期次数",
+  "recurring.col.total": "本期合计",
+  "recurring.col.next": "下次扣款",
+  "recurring.col.status": "状态",
+  "recurring.col.actions": "操作",
+  "recurring.frequency.weekly": "每周",
+  "recurring.frequency.monthly": "每月",
+  "recurring.status.active": "进行中",
+  "recurring.status.upcoming": "未开始",
+  "recurring.status.ended": "已结束",
+  "recurring.never": "—",
+  "recurring.countUnit": "{count} 次",
+  "recurring.deleteConfirm":
+    "确定删除这条规则吗？历史周期的支出统计也会一并移除；如果只是停用，建议改为填写结束日期。",
 
   // Asset snapshot modal
   "modal.snapshot.titleAdd": "添加资产快照",
@@ -1263,6 +1400,32 @@ const zh: TranslationStrings = {
   "modal.cashFlow.invalidCategory": "请选择分类",
   "modal.cashFlow.savedIncome": "收入记录已保存！",
   "modal.cashFlow.savedExpense": "支出记录已保存！",
+
+  // Recurring expense modal
+  "modal.recurring.titleAdd": "添加经常性支出",
+  "modal.recurring.titleEdit": "编辑经常性支出",
+  "modal.recurring.name": "名称",
+  "modal.recurring.namePlaceholder": "如：iCloud 存储",
+  "modal.recurring.amount": "每次金额",
+  "modal.recurring.amountPlaceholder": "输入金额",
+  "modal.recurring.category": "分类",
+  "modal.recurring.categorySelect": "-- 请选择 --",
+  "modal.recurring.frequency": "频率",
+  "modal.recurring.frequencyWeekly": "每周",
+  "modal.recurring.frequencyMonthly": "每月",
+  "modal.recurring.startDate": "首次扣款日",
+  "modal.recurring.startDateHint": "每月按该日期重复；每周从该日期起每 7 天一次",
+  "modal.recurring.endDate": "结束日期（可选）",
+  "modal.recurring.endDateHint": "最后一次扣款日；留空表示长期有效",
+  "modal.recurring.note": "备注",
+  "modal.recurring.notePlaceholder": "可选备注",
+  "modal.recurring.save": "保存",
+  "modal.recurring.invalidName": "请输入名称",
+  "modal.recurring.invalidAmount": "请输入有效的正数金额",
+  "modal.recurring.invalidCategory": "请选择分类",
+  "modal.recurring.invalidStartDate": "请选择首次扣款日",
+  "modal.recurring.invalidEndDate": "结束日期不能早于首次扣款日",
+  "modal.recurring.saved": "经常性支出已保存！",
 
   // Dividend modal
   "modal.dividend.titleAdd": "添加股息记录",
@@ -1626,6 +1789,7 @@ const zh: TranslationStrings = {
   "command.refreshData": "刷新财务数据",
   "command.addHolding": "添加股票持仓",
   "command.addAccumulationPlan": "新建建仓计划",
+  "command.addRecurringExpense": "添加经常性支出",
   "ribbon.openDashboard": "打开财务仪表盘",
 
   // Year selector

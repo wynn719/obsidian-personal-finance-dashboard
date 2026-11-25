@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Notice } from "obsidian";
-import { Icon } from "../icon";
 import { useLayout } from "../responsive";
 import { t } from "../../i18n";
 import { refreshIndexSignal } from "../../market-refresh";
 import { formatClockTime } from "../../utils";
+import { CardChip, CardHeader, CardIconButton } from "./card-header";
 import type { IndexSignalZone } from "../../models";
 import type { IndexSignalSectionProps } from "../types";
 
@@ -13,10 +13,11 @@ import type { IndexSignalSectionProps } from "../types";
  * 展示最新交易日 / 收盘 / MA250 / 偏离度 / 策略区间 / 操作建议，
  * 手动刷新（与持仓模块同模式），结果缓存于 Misc.md。
  *
+ * 卡片头走统一的 CardHeader（本卡即全站基准）：
+ *   图标 · 指数名 · 年线策略药丸 · 实时药丸 ｜ 更新时间 · 刷新
  * 全端统一为紧凑三行结构（原移动端版面）：
- *   ① 指数名 + 年线策略 chip ／ 更新时间 + 刷新
- *   ② 距年线（说明）+ 偏离度大数值 + 区间 chip
- *   ③ 收盘 + MA250 ／ 交易日
+ *   ① 距年线（说明）+ 偏离度大数值 + 区间 chip
+ *   ② 收盘 + MA250 ／ 交易日
  * 桌面多一行操作建议（窄屏没有横向余量，只在卡片右侧补一条 10px 时间）。
  */
 export function IndexSignalSection({ store }: IndexSignalSectionProps) {
@@ -53,49 +54,43 @@ export function IndexSignalSection({ store }: IndexSignalSectionProps) {
     }
   };
 
-  const refreshBtn = (
-    <button
-      className={`finance-refresh-btn${refreshing ? " finance-btn-spinning" : ""}`}
-      onClick={handleRefresh}
-      disabled={refreshing}
-      title={t("signal.btn.refresh")}
-    >
-      <Icon name="refresh-cw" />
-    </button>
-  );
-
   const [name, sub] = t("signal.title").split(" · ");
 
   return (
     <div className="finance-section finance-market-section">
+      <CardHeader
+        icon="trending-up"
+        title={name}
+        chips={
+          <>
+            {sub ? <CardChip>{sub}</CardChip> : null}
+            {signal?.live ? (
+              <CardChip live title={t("signal.liveHint")}>
+                {t("signal.live")}
+              </CardChip>
+            ) : null}
+          </>
+        }
+        aside={
+          signal && wide
+            ? t("market.updatedAt", {
+                time: formatClockTime(signal.updatedAt),
+              })
+            : null
+        }
+        actions={
+          <CardIconButton
+            icon="refresh-cw"
+            label={t("signal.btn.refresh")}
+            onClick={handleRefresh}
+            disabled={refreshing}
+            spinning={refreshing}
+          />
+        }
+      />
+
       {signal ? (
         <div className="finance-signal-compact">
-          <div className="finance-signal-head">
-            {/* 与其它卡片标题一致：图标 + 名称，间距取 --fd-title-icon-gap */}
-            <span className="finance-signal-title">
-              <Icon name="trending-up" />
-              <span className="finance-signal-name">{name}</span>
-            </span>
-            {sub ? <span className="finance-signal-chip">{sub}</span> : null}
-            {signal.live ? (
-              <span
-                className="finance-signal-live"
-                title={t("signal.liveHint")}
-              >
-                <span className="finance-signal-live-dot" />
-                {t("signal.live")}
-              </span>
-            ) : null}
-            <span className="finance-signal-spacer" />
-            {wide ? (
-              <span className="finance-quote-time">
-                {t("market.updatedAt", {
-                  time: formatClockTime(signal.updatedAt),
-                })}
-              </span>
-            ) : null}
-            {refreshBtn}
-          </div>
           <div className="finance-signal-hero">
             <span className="finance-signal-hero-col">
               <span className="finance-signal-k">{t("signal.col.vsMa")}</span>
@@ -137,10 +132,7 @@ export function IndexSignalSection({ store }: IndexSignalSectionProps) {
           ) : null}
         </div>
       ) : (
-        <div className="finance-signal-compact">
-          <p className="finance-empty">{t("signal.empty")}</p>
-          {refreshBtn}
-        </div>
+        <p className="finance-empty">{t("signal.empty")}</p>
       )}
     </div>
   );

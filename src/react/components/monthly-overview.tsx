@@ -1,6 +1,7 @@
 import { formatCurrencyCompact, formatPercent } from "../../utils";
 import { t } from "../../i18n";
 import { Icon } from "../icon";
+import { CardHeader } from "./card-header";
 import { DataTable, type Column } from "./data-table";
 import type { MonthlyOverviewRow } from "../../calculator";
 import type { MonthlyOverviewTableProps } from "../types";
@@ -118,9 +119,7 @@ export function MonthlyOverviewTable({
 
   return (
     <div className="finance-section finance-overview-section">
-      <h2>
-        <Icon name="calendar" /> {t("overview.title")}
-      </h2>
+      <CardHeader icon="calendar" title={t("overview.title")} />
       <DataTable
         columns={columns}
         rows={rows}

@@ -16,6 +16,7 @@ import type {
 } from "../../accumulation/types";
 import type { AccumulationStore } from "../../accumulation/store";
 import { t } from "../../i18n";
+import { fetchQuoteName, resolveSymbol } from "../../quote-service";
 import { getCurrentDate } from "../../utils";
 import { Icon } from "../icon";
 
@@ -41,6 +42,38 @@ const MARKETS: AccMarket[] = ["CN", "HK", "US", "OTHER"];
 const ASSET_TYPES: AccAssetType[] = ["stock", "etf", "fund", "bond", "other"];
 const CURRENCIES: AccCurrency[] = ["CNY", "HKD", "USD"];
 const AMOUNT_MODES: AmountMode[] = ["custom", "fixed", "ladder"];
+
+/**
+ * 从代码推断市场：5 位纯数字 → 港股，6 位纯数字 → A 股，字母开头 → 美股。
+ * 走 `resolveSymbol` 而不是自己正则，保证与行情接口的口径一致。
+ */
+function marketFromSymbol(symbol: string): AccMarket | null {
+  const resolved = resolveSymbol(symbol);
+  if (!resolved) return null;
+  if (resolved.code.startsWith("hk")) return "HK";
+  if (resolved.code.startsWith("us")) return "US";
+  if (/^(sh|sz|bj)/.test(resolved.code)) return "CN";
+  return "OTHER";
+}
+
+/**
+ * 从 6 位 A 股代码推断品种。
+ *
+ * 只在「行情拉取成功」后调用，所以不存在场外基金误判：
+ * 场外基金代码查不到行情，压根走不到这里。能查到行情的 6 位码一定是
+ * 场内标的，段位表可信。港美股无法从代码区分股票/ETF，返回 null 不猜。
+ *
+ * 段位依据见 `src/market-code.ts` 的注释。
+ */
+function assetTypeFromSymbol(symbol: string): AccAssetType | null {
+  const s = symbol.trim().toUpperCase();
+  if (!/^\d{6}$/.test(s)) return null;
+  const head = s.slice(0, 2);
+  if (head === "11" || head === "12") return "bond"; // 沪深可转债
+  if (["50", "51", "52", "56", "58", "15", "16", "18"].includes(head)) return "etf";
+  if (head === "39") return null; // 深证指数：不是可交易标的
+  return "stock";
+}
 
 function todayString(): string {
   return getCurrentDate();
@@ -90,6 +123,30 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
     existingPlan ? existingPlan.stages.map(draftFromStage) : [],
   );
 
+  /** 行情查询进行中（代码失焦后异步拉取） */
+  const [looking, setLooking] = useState(false);
+  /**
+   * 用户手动改过的字段名。自动填充只写没动过的字段 ——
+   * 否则先改市场再回头改代码，刚定的市场会被接口结果盖掉。
+   *
+   * 编辑已有计划时这些字段全部预置为「已改过」：点开表单只是失焦，
+   * 不该把存好的名称/市场洗成接口返回值。只有换了标的才重置（见 handleSymbolChange）。
+   */
+  const [touched, setTouched] = useState<Set<string>>(
+    existingPlan ? new Set(["name", "market", "assetType", "currency"]) : new Set(),
+  );
+
+  const markTouched = (field: string) =>
+    setTouched((prev) => (prev.has(field) ? prev : new Set(prev).add(field)));
+
+  /** 编辑态下改了代码 = 换了标的，恢复自动填充；代码没变则保持用户已填内容 */
+  const handleSymbolChange = (value: string) => {
+    setSymbol(value);
+    if (existingPlan && value.trim() !== existingPlan.symbol.trim()) {
+      setTouched(new Set());
+    }
+  };
+
   // 已经有过成交的阶段不允许改参数：历史不能被新计划覆盖
   const lockedOrders = useMemo(() => {
     if (!existingPlan) return new Set<number>();
@@ -113,7 +170,11 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
   const unallocated = deployable - allocated;
   const overBudget = allocated > deployable;
 
-  const toStages = (): AccumulationStage[] =>
+  /**
+   * 锚定价必须由调用方显式传入：保存时可能刚补完参考价，
+   * 此时闭包里的 `refPrice` 还是旧值，用它会算错触发价。
+   */
+  const toStages = (anchorPrice: number): AccumulationStage[] =>
     [...drafts]
       .sort((a, b) => a.order - b.order)
       .map((draft) => {
@@ -124,7 +185,7 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
         label: stageLabel(draft.kind, dropPct, draft.order),
         kind: draft.kind,
         triggerMode: draft.triggerMode,
-        anchorPrice: refPrice,
+        anchorPrice,
         dropPct,
         targetPrice: target !== null && target > 0 ? target : undefined,
         plannedCents: parseMoneyToCents(draft.planned) ?? 0,
@@ -134,6 +195,35 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
 
   const patchDraft = (key: string, patch: Partial<StageDraft>) => {
     setDrafts((prev) => prev.map((draft) => (draft.key === key ? { ...draft, ...patch } : draft)));
+  };
+
+  /**
+   * 代码失焦 / 回车 → 拉一次行情，把能推的字段一次填好。
+   *
+   * 只写「用户没动过」的字段；总预算、留存比例、阶段参数属于人做决策，不碰。
+   * 参考价与现价都锚定最新价，但仅在空着时填 —— 已填的观察价优先。
+   */
+  const handleSymbolLookup = async () => {
+    const code = symbol.trim();
+    if (!code || looking) return;
+    setLooking(true);
+    try {
+      const fetched = await fetchQuoteName(code);
+      if (!fetched) return;
+      const inferredMarket = marketFromSymbol(code);
+      if (!touched.has("name")) setName(fetched.name);
+      if (!touched.has("market") && inferredMarket) setMarket(inferredMarket);
+      if (!touched.has("currency")) setCurrency(fetched.currency as AccCurrency);
+      if (!touched.has("assetType")) {
+        const inferredType = assetTypeFromSymbol(code);
+        if (inferredType) setAssetType(inferredType);
+      }
+      const price = String(fetched.price);
+      if (!referencePrice.trim()) setReferencePrice(price);
+      if (!currentPrice.trim()) setCurrentPrice(price);
+    } finally {
+      setLooking(false);
+    }
   };
 
   const handleTemplate = () => {
@@ -173,7 +263,7 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
   const handleAmountMode = (mode: AmountMode) => {
     setAmountMode(mode);
     if (mode === "custom") return;
-    const computed = applyAmountMode(toStages(), mode, deployable > 0 ? deployable : budgetCents);
+    const computed = applyAmountMode(toStages(refPrice), mode, deployable > 0 ? deployable : budgetCents);
     // 用 order 对齐，不用下标：草稿的顺序可能和持久化顺序不同
     const byOrder = new Map(computed.map((stage) => [stage.order, stage]));
     setDrafts((prev) =>
@@ -267,10 +357,6 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
   };
 
   const handleSubmit = async () => {
-    if (!name.trim()) {
-      new Notice(t("acc.form.err.name"));
-      return;
-    }
     if (!symbol.trim()) {
       new Notice(t("acc.form.err.symbol"));
       return;
@@ -279,7 +365,34 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
       new Notice(t("acc.form.err.budget"));
       return;
     }
-    if (refPrice <= 0) {
+
+    // 名称 / 参考价 / 现价留空时先补一次行情：
+    // 用户可能填完代码直接点保存，没走到失焦查询。
+    let finalName = name.trim();
+    let finalRefPrice = refPrice;
+    let finalCurrent = parseNumber(currentPrice) ?? 0;
+    if (!finalName || finalRefPrice <= 0 || finalCurrent <= 0) {
+      const fetched = await fetchQuoteName(symbol.trim());
+      if (fetched) {
+        if (!finalName) {
+          finalName = fetched.name;
+          setName(fetched.name);
+        }
+        if (finalRefPrice <= 0) {
+          finalRefPrice = fetched.price;
+          setReferencePrice(String(fetched.price));
+        }
+        if (finalCurrent <= 0) {
+          finalCurrent = fetched.price;
+          setCurrentPrice(String(fetched.price));
+        }
+      }
+    }
+    if (!finalName) {
+      new Notice(t("acc.form.err.name"));
+      return;
+    }
+    if (finalRefPrice <= 0) {
       new Notice(t("acc.form.err.refPrice"));
       return;
     }
@@ -293,23 +406,22 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
     }
     if (overBudget && !confirm(t("acc.form.overBudgetConfirm"))) return;
 
-    const stages = toStages();
-    const current = parseNumber(currentPrice) ?? 0;
+    const stages = toStages(finalRefPrice);
 
     try {
       if (existingPlan) {
         await store.updatePlan(
           existingPlan.id,
           {
-            name: name.trim(),
+            name: finalName,
             symbol: symbol.trim(),
             market,
             assetType,
             currency,
             totalBudgetCents: budgetCents,
-            referencePrice: refPrice,
-            currentPrice: current,
-            priceUpdatedAt: current > 0 ? existingPlan.priceUpdatedAt ?? todayString() : undefined,
+            referencePrice: finalRefPrice,
+            currentPrice: finalCurrent,
+            priceUpdatedAt: finalCurrent > 0 ? existingPlan.priceUpdatedAt ?? todayString() : undefined,
             reserveRatio: reserve,
             amountMode,
             requireConfirmDefault,
@@ -320,15 +432,15 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
         );
       } else {
         await store.createPlan({
-          name: name.trim(),
+          name: finalName,
           symbol: symbol.trim(),
           market,
           assetType,
           currency,
           createdAt,
           totalBudgetCents: budgetCents,
-          referencePrice: refPrice,
-          currentPrice: current,
+          referencePrice: finalRefPrice,
+          currentPrice: finalCurrent,
           reserveRatio: reserve,
           amountMode,
           requireConfirmDefault,
@@ -353,16 +465,43 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
       <h3 className="finance-acc-form-section">{t("acc.form.section.basic")}</h3>
       <div className="finance-acc-form-grid">
         <label className="finance-field">
-          <span className="finance-field-label">{t("acc.form.name")}</span>
-          <input value={name} onChange={(event) => setName(event.target.value)} />
+          <span className="finance-field-label">{t("acc.form.symbol")}</span>
+          <input
+            value={symbol}
+            placeholder={t("acc.form.symbolPlaceholder")}
+            onChange={(event) => handleSymbolChange(event.target.value)}
+            onBlur={handleSymbolLookup}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void handleSymbolLookup();
+              }
+            }}
+          />
+          <span className="finance-field-hint">
+            {looking ? t("acc.form.symbolLooking") : t("acc.form.symbolHint")}
+          </span>
         </label>
         <label className="finance-field">
-          <span className="finance-field-label">{t("acc.form.symbol")}</span>
-          <input value={symbol} onChange={(event) => setSymbol(event.target.value)} />
+          <span className="finance-field-label">{t("acc.form.name")}</span>
+          <input
+            value={name}
+            placeholder={t("acc.form.namePlaceholder")}
+            onChange={(event) => {
+              markTouched("name");
+              setName(event.target.value);
+            }}
+          />
         </label>
         <label className="finance-field">
           <span className="finance-field-label">{t("acc.form.market")}</span>
-          <select value={market} onChange={(event) => setMarket(event.target.value as AccMarket)}>
+          <select
+            value={market}
+            onChange={(event) => {
+              markTouched("market");
+              setMarket(event.target.value as AccMarket);
+            }}
+          >
             {MARKETS.map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -374,7 +513,10 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
           <span className="finance-field-label">{t("acc.form.assetType")}</span>
           <select
             value={assetType}
-            onChange={(event) => setAssetType(event.target.value as AccAssetType)}
+            onChange={(event) => {
+              markTouched("assetType");
+              setAssetType(event.target.value as AccAssetType);
+            }}
           >
             {ASSET_TYPES.map((value) => (
               <option key={value} value={value}>
@@ -387,7 +529,10 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
           <span className="finance-field-label">{t("acc.form.currency")}</span>
           <select
             value={currency}
-            onChange={(event) => setCurrency(event.target.value as AccCurrency)}
+            onChange={(event) => {
+              markTouched("currency");
+              setCurrency(event.target.value as AccCurrency);
+            }}
           >
             {CURRENCIES.map((value) => (
               <option key={value} value={value}>

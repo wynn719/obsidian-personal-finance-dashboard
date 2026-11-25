@@ -10,10 +10,11 @@ import {
 import { useFinanceData } from "./use-finance-data";
 import { useDashboardPeriod } from "./hooks/use-dashboard-period";
 import { Icon } from "./icon";
+import { CardHeader, CardIconButton } from "./components/card-header";
 import { PieChart, BarChart, TotalAssetsChart } from "./chart";
 import { HoldingsTreemapChart } from "./holdings-chart";
 import { useQuoteRefresh } from "./hooks/use-quote-refresh";
-import { LayoutProvider } from "./responsive";
+import { LayoutProvider, useLayout } from "./responsive";
 import { Masonry } from "./masonry";
 import { Header, HomeHeader } from "./components/header";
 import { SideNav } from "./components/side-nav";
@@ -25,6 +26,7 @@ import {
 import { IndexSignalSection } from "./components/index-signal";
 import { DividendYieldSection } from "./components/dividend-yield";
 import { EtfPremiumSection } from "./components/etf-premium";
+import { HoldingTrackerSection } from "./components/holding-tracker";
 import { AssetAllocationTable } from "./components/asset-allocation";
 import { MonthlyOverviewTable } from "./components/monthly-overview";
 import { DividendSummaryTable } from "./components/dividend-summary";
@@ -55,9 +57,7 @@ function ChartContainer({
 }) {
   return (
     <div className="finance-section finance-chart-container">
-      <h2>
-        <Icon name={icon} /> {title}
-      </h2>
+      <CardHeader icon={icon} title={title} />
       {children}
     </div>
   );
@@ -88,6 +88,9 @@ function FinanceAppContent({
   onRefreshData,
   accumulationStore,
 }: FinanceAppProps) {
+  const { layout } = useLayout();
+  // 只有 mobile 用吸顶 top bar；compact / full 共用左侧图标栏（没有第三种胶囊态）
+  const isRail = layout !== "mobile";
   const { currentMonth } = useFinanceData(store);
   // 资产配置 tab 的周期选择器：整页共用，切 tab 也不会丢
   const period = useDashboardPeriod(store, currentMonth);
@@ -109,12 +112,12 @@ function FinanceAppContent({
 
   /** 当前真正持有滚动位置的元素：表单页 → 大屏右侧主区 → 根容器 */
   const getActiveScroller = useCallback((): HTMLElement => {
-    if (container.dataset.layout === "full") {
+    if (isRail) {
       if (formScrollRef.current) return formScrollRef.current;
       if (mainScrollRef.current) return mainScrollRef.current;
     }
     return container;
-  }, [container]);
+  }, [container, isRail]);
 
   // 全端统一的表单入口：不再按 mobile / desktop 分流。
   // 关键：scrollTop 必须在 setState 之前同步取。等 React 提交后再读，
@@ -312,19 +315,23 @@ function FinanceAppContent({
 
   return (
     <div key="finance-shell" className="finance-shell">
-      <SideNav
-        value={tab}
-        onChange={(next) => changeTab(next as FinanceTab)}
-        items={tabItems}
-      />
-      <div className="finance-shell-main" ref={mainScrollRef}>
-        {/* 大屏用左侧图标导航；compact / mobile 回退到顶部文字 tab 条 */}
-        <Tabs
-          className="finance-tabs-top"
+      {/* 导航只渲染一套：compact / full 用左侧图标栏，mobile 用吸顶 top bar。
+          不再靠 CSS 同时挂两套再 display:none，避免 DOM 里出现两个 nav。 */}
+      {isRail ? (
+        <SideNav
           value={tab}
           onChange={(next) => changeTab(next as FinanceTab)}
           items={tabItems}
         />
+      ) : null}
+      <div className="finance-shell-main" ref={mainScrollRef}>
+        {isRail ? null : (
+          <Tabs
+            value={tab}
+            onChange={(next) => changeTab(next as FinanceTab)}
+            items={tabItems}
+          />
+        )}
         {/* 主页：不随统计周期变化的时点数据 + 当前持仓 */}
         {tab === "home" ? (
           <div className="finance-tab-panel">
@@ -364,26 +371,22 @@ function FinanceAppContent({
                   className="finance-section finance-chart-container finance-holdings-chart"
                   data-span="2"
                 >
-                  <h2 className="finance-holdings-title">
-                    <span>
-                      <Icon name="pie-chart" /> {t("holdings.chartTitle")}
-                      <span className="finance-section-meta">
-                        {t("holdings.current")}
-                      </span>
-                    </span>
-                    {holdings.length > 0 ? (
-                      <button
-                        className={`finance-refresh-btn${
-                          refreshing ? " finance-btn-spinning" : ""
-                        }`}
-                        onClick={refreshQuotes}
-                        disabled={refreshing}
-                        title={t("holdings.btn.refreshQuotes")}
-                      >
-                        <Icon name="refresh-cw" />
-                      </button>
-                    ) : null}
-                  </h2>
+                  <CardHeader
+                    icon="pie-chart"
+                    title={t("holdings.chartTitle")}
+                    meta={t("holdings.current")}
+                    actions={
+                      holdings.length > 0 ? (
+                        <CardIconButton
+                          icon="refresh-cw"
+                          label={t("holdings.btn.refreshQuotes")}
+                          onClick={refreshQuotes}
+                          disabled={refreshing}
+                          spinning={refreshing}
+                        />
+                      ) : null
+                    }
+                  />
                   {holdings.length > 0 ? (
                     <HoldingsTreemapChart
                       holdings={holdings}
@@ -413,7 +416,7 @@ function FinanceAppContent({
           </div>
         ) : null}
 
-        {/* 工作台：市场信号瀑布流 + 建仓卡。
+        {/* 工作台：建仓卡 + 持仓跟踪 + 市场信号瀑布流。
             常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
             点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
         <div
@@ -429,6 +432,11 @@ function FinanceAppContent({
               onOpenAll={() => setAccScreen({ kind: "list" })}
               onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
               onCreate={() => requestForm({ kind: "accumulation-plan" })}
+            />
+            <HoldingTrackerSection
+              store={store}
+              maskNumbers={maskNumbers}
+              onEditHoldings={() => requestForm({ kind: "holdings" })}
             />
             <IndexSignalSection store={store} />
             <DividendYieldSection store={store} maskNumbers={maskNumbers} />

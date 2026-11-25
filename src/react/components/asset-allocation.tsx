@@ -1,6 +1,6 @@
 import { formatCurrencyCompact, formatPercent } from "../../utils";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
+import { CardHeader } from "./card-header";
 import { DataTable, type Column } from "./data-table";
 import type { AllocationRow } from "../../calculator";
 import type { AssetAllocationTableProps } from "../types";
@@ -114,14 +114,11 @@ export function AssetAllocationTable({
 
   return (
     <div className="finance-section finance-allocation-section">
-      <h2>
-        <Icon name="trending-up" /> {t("allocation.title")}
-        {asOfMonth ? (
-          <span className="finance-section-meta">
-            {t("allocation.asOf", { month: asOfMonth })}
-          </span>
-        ) : null}
-      </h2>
+      <CardHeader
+        icon="trending-up"
+        title={t("allocation.title")}
+        meta={asOfMonth ? t("allocation.asOf", { month: asOfMonth }) : null}
+      />
       <DataTable
         columns={columns}
         rows={rows}

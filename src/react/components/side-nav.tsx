@@ -11,7 +11,7 @@ interface SideNavProps {
 /**
  * 大屏左侧图标导航。
  *
- * 只在大屏（data-layout="full"）显示，compact / mobile 仍用顶部文字 tab 条。
+ * 由 FinanceApp 在 compact / full 时渲染；mobile 换成吸顶 top bar。
  * 图标按钮保留 title + aria-label，因此不依赖可见文字也能识别。
  */
 export function SideNav({ value, onChange, items }: SideNavProps) {

@@ -15,6 +15,16 @@ const SIGNAL = {
   updatedAt: "2026-11-23T05:08:10.000Z",
 };
 
+/** 老版本（9 列，无 CostPrice）写出来的持仓 —— 升级后必须还能读 */
+const LEGACY_HOLDINGS = [
+  "# Stock Holdings",
+  "",
+  "| Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | UpdatedAt |",
+  "|------|--------|--------|--------|-------|---------|----------|--------|-----------|",
+  "| 五粮液 | 42696 | 000858 | 600 | 71.16 | -0.68 | CNY | 1 | 2026-09-09T07:48:33.686Z |",
+  "",
+].join("\n");
+
 /** 老版本（8 列）写出来的 Misc.md —— 升级后必须还能读 */
 const LEGACY_MISC = [
   "# Stock Holdings",
@@ -68,4 +78,118 @@ test("still parses the legacy 8-column Index Signal table", () => {
 test("drops an Index Signal row with an unknown zone", () => {
   const broken = LEGACY_MISC.replace("| hold |", "| moon |");
   assert.equal(MiscMarkdownParser.parse(broken).indexSignal, undefined);
+});
+
+test("parses legacy 9-column holdings without a cost price", () => {
+  const parsed = MiscMarkdownParser.parse(LEGACY_HOLDINGS);
+  const holding = parsed.stockHoldings[0];
+
+  assert.equal(holding.name, "五粮液");
+  assert.equal(holding.symbol, "000858");
+  assert.equal(holding.shares, 600);
+  assert.equal(holding.price, 71.16);
+  assert.equal(holding.costPrice, undefined);
+  assert.equal(holding.quoteTime, "2026-09-09T07:48:33.686Z");
+});
+
+test("round-trips a holding with a cost price through Misc.md", () => {
+  const data = {
+    stockHoldings: [
+      {
+        id: "h1",
+        name: "五粮液",
+        amount: 42696,
+        symbol: "000858",
+        shares: 600,
+        currency: "CNY",
+        fxRate: 1,
+        price: 71.16,
+        costPrice: 60.5,
+        priceChangePercent: -0.68,
+        quoteTime: "2026-09-09T07:48:33.686Z",
+      },
+    ],
+  };
+
+  const markdown = MiscMarkdownSerializer.serialize(data);
+  assert.match(markdown, /\| CostPrice \| UpdatedAt \|/);
+  assert.match(markdown, /\| 60\.5 \| 2026-09-09T07:48:33\.686Z \|/);
+
+  const parsed = MiscMarkdownParser.parse(markdown).stockHoldings[0];
+  assert.equal(parsed.costPrice, 60.5);
+  assert.equal(parsed.quoteTime, "2026-09-09T07:48:33.686Z");
+});
+
+test("empty cost price does not shift the timestamp column", () => {
+  const data = {
+    stockHoldings: [
+      {
+        id: "h2",
+        name: "招商银行",
+        amount: 4086,
+        symbol: "600036",
+        shares: 100,
+        currency: "CNY",
+        fxRate: 1,
+        price: 40.86,
+        quoteTime: "2026-09-09T07:48:33.686Z",
+      },
+    ],
+  };
+
+  const markdown = MiscMarkdownSerializer.serialize(data);
+  // FXRate 后是空成本价，再后面才是时间戳
+  assert.match(markdown, /\| 1 \| {2}\| 2026-09-09T07:48:33\.686Z \|/);
+
+  const parsed = MiscMarkdownParser.parse(markdown).stockHoldings[0];
+  assert.equal(parsed.costPrice, undefined);
+  assert.equal(parsed.quoteTime, "2026-09-09T07:48:33.686Z");
+});
+
+test("parses zero and negative diluted costs, and ignores invalid text", () => {
+  const row = [
+    "# Stock Holdings",
+    "",
+    "| Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | CostPrice | UpdatedAt |",
+    "|------|--------|--------|--------|-------|---------|----------|--------|-----------|-----------|",
+    "| 招商银行 | 4086 | 600036 | 100 | 40.86 | 0 | CNY | 1 | 0 | 2026-09-09T07:48:33.686Z |",
+    "| 五粮液 | 42696 | 000858 | 600 | 71.16 | 0 | CNY | 1 | -80 | 2026-09-09T07:48:34.686Z |",
+    "| 长江电力 | 109395 | 600900 | 3900 | 28.05 | 0 | CNY | 1 | n/a | 2026-09-09T07:48:35.686Z |",
+    "",
+  ].join("\n");
+
+  const parsed = MiscMarkdownParser.parse(row);
+  assert.equal(parsed.stockHoldings.length, 3);
+  assert.equal(parsed.stockHoldings[0].costPrice, 0);
+  assert.equal(parsed.stockHoldings[0].quoteTime, "2026-09-09T07:48:33.686Z");
+  assert.equal(parsed.stockHoldings[1].costPrice, -80);
+  assert.equal(parsed.stockHoldings[1].quoteTime, "2026-09-09T07:48:34.686Z");
+  assert.equal(parsed.stockHoldings[2].costPrice, undefined);
+  assert.equal(parsed.stockHoldings[2].quoteTime, "2026-09-09T07:48:35.686Z");
+});
+
+test("round-trips a negative diluted cost through Misc.md", () => {
+  const data = {
+    stockHoldings: [
+      {
+        id: "h-neg",
+        name: "中国神华",
+        amount: 137257,
+        symbol: "601088",
+        shares: 2900,
+        currency: "CNY",
+        fxRate: 1,
+        price: 47.33,
+        costPrice: -8.5,
+        quoteTime: "2026-09-09T07:48:33.686Z",
+      },
+    ],
+  };
+
+  const markdown = MiscMarkdownSerializer.serialize(data);
+  assert.match(markdown, /\| -8\.5 \| 2026-09-09T07:48:33\.686Z \|/);
+
+  const parsed = MiscMarkdownParser.parse(markdown).stockHoldings[0];
+  assert.equal(parsed.costPrice, -8.5);
+  assert.equal(parsed.quoteTime, "2026-09-09T07:48:33.686Z");
 });

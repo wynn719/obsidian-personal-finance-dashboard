@@ -187,6 +187,21 @@ interface TranslationStrings {
   "holdings.quoteFailed": string;
   "holdings.currency": string;
 
+  // Holdings tracker (workbench card)
+  "holdingTracker.title": string;
+  "holdingTracker.col.name": string;
+  "holdingTracker.col.price": string;
+  "holdingTracker.col.cost": string;
+  "holdingTracker.col.return": string;
+  "holdingTracker.sortNote": string;
+  "holdingTracker.missingCostNote": string;
+  "holdingTracker.empty": string;
+  "holdingTracker.recovered": string;
+  "holdingTracker.recoveredTitle": string;
+  "holdingTracker.market.CN": string;
+  "holdingTracker.market.HK": string;
+  "holdingTracker.market.US": string;
+
   // Holding modal
   "modal.holding.titleAdd": string;
   "modal.holding.titleEdit": string;
@@ -200,10 +215,14 @@ interface TranslationStrings {
   "modal.holding.nameAutoHint": string;
   "modal.holding.shares": string;
   "modal.holding.sharesPlaceholder": string;
+  "modal.holding.costPrice": string;
+  "modal.holding.costPricePlaceholder": string;
+  "modal.holding.costPriceHint": string;
   "modal.holding.save": string;
   "modal.holding.invalidSymbol": string;
   "modal.holding.invalidShares": string;
   "modal.holding.symbolNotFound": string;
+  "modal.holding.invalidCostPrice": string;
   "modal.holding.saved": string;
 
   // Holdings manage modal
@@ -341,7 +360,11 @@ interface TranslationStrings {
   "acc.form.section.strategy": string;
   "acc.form.section.text": string;
   "acc.form.name": string;
+  "acc.form.namePlaceholder": string;
   "acc.form.symbol": string;
+  "acc.form.symbolPlaceholder": string;
+  "acc.form.symbolHint": string;
+  "acc.form.symbolLooking": string;
   "acc.form.market": string;
   "acc.form.assetType": string;
   "acc.form.currency": string;
@@ -705,6 +728,24 @@ const en: TranslationStrings = {
   "holdings.quoteFailed": "Failed to fetch quotes",
   "holdings.currency": "Display currency",
 
+  // Holdings tracker (workbench card)
+  "holdingTracker.title": "Holdings Tracker",
+  "holdingTracker.col.name": "Name / Code",
+  "holdingTracker.col.price": "Price",
+  "holdingTracker.col.cost": "Diluted cost",
+  "holdingTracker.col.return": "Return",
+  "holdingTracker.sortNote":
+    "Grouped by market · positive-cost rows by return · recovered rows by holding P/L · prices and diluted costs are in the native currency",
+  "holdingTracker.missingCostNote":
+    "Grouped by market · some holdings have no diluted cost (shown as —). Use the edit button to add it.",
+  "holdingTracker.empty": "No holdings yet. Add a holding and enter its diluted cost.",
+  "holdingTracker.recovered": "Recovered",
+  "holdingTracker.recoveredTitle":
+    "Diluted cost ≤ 0: holding return is not applicable. The amount below is the holding P/L in the native currency, including realized gains.",
+  "holdingTracker.market.CN": "A-shares",
+  "holdingTracker.market.HK": "HK",
+  "holdingTracker.market.US": "US",
+
   // Holding modal
   "modal.holding.titleAdd": "Add Stock Holding",
   "modal.holding.titleEdit": "Edit Stock Holding",
@@ -718,10 +759,16 @@ const en: TranslationStrings = {
   "modal.holding.nameAutoHint": "Enter a valid stock code, the name fills in automatically",
   "modal.holding.shares": "Shares",
   "modal.holding.sharesPlaceholder": "Number of shares",
+  "modal.holding.costPrice": "Diluted cost",
+  "modal.holding.costPricePlaceholder":
+    "Diluted cost per share (native currency, may be negative)",
+  "modal.holding.costPriceHint":
+    "May be negative or zero. When ≤ 0 the card shows recovered and hides the return. Quote refresh never overwrites it.",
   "modal.holding.save": "Save",
   "modal.holding.invalidSymbol": "Please enter a stock code",
   "modal.holding.invalidShares": "Please enter a valid positive share count",
   "modal.holding.symbolNotFound": "Stock code not found",
+  "modal.holding.invalidCostPrice": "Enter a valid diluted cost",
   "modal.holding.saved": "Holding saved!",
 
   // Holdings manage modal
@@ -865,7 +912,11 @@ const en: TranslationStrings = {
   "acc.form.section.strategy": "Strategy",
   "acc.form.section.text": "Notes",
   "acc.form.name": "Name",
+  "acc.form.namePlaceholder": "Auto-filled from symbol, editable",
   "acc.form.symbol": "Symbol",
+  "acc.form.symbolPlaceholder": "e.g. 513100 / 00700 / VOO",
+  "acc.form.symbolHint": "Leave the field to auto-fill name, market, currency and price",
+  "acc.form.symbolLooking": "Looking up quote…",
   "acc.form.market": "Market",
   "acc.form.assetType": "Asset type",
   "acc.form.currency": "Currency",
@@ -1234,6 +1285,24 @@ const zh: TranslationStrings = {
   "holdings.quoteFailed": "行情获取失败",
   "holdings.currency": "计价币种",
 
+  // Holdings tracker (workbench card)
+  "holdingTracker.title": "持仓股票跟踪",
+  "holdingTracker.col.name": "名称 / 代码",
+  "holdingTracker.col.price": "现价",
+  "holdingTracker.col.cost": "摊薄成本",
+  "holdingTracker.col.return": "持有收益率",
+  "holdingTracker.sortNote":
+    "按市场分组 · 正成本按收益率降序 · 已回本按持仓盈亏排序 · 现价与摊薄成本均为原币",
+  "holdingTracker.missingCostNote":
+    "按市场分组 · 部分持仓未填写摊薄成本（显示 —），可点右上角编辑持仓补录。",
+  "holdingTracker.empty": "暂无持仓数据，先添加持仓并填写摊薄成本。",
+  "holdingTracker.recovered": "已回本",
+  "holdingTracker.recoveredTitle":
+    "摊薄成本 ≤ 0，持有收益率不适用；下方为原币持仓盈亏金额（含已实现）。",
+  "holdingTracker.market.CN": "A 股",
+  "holdingTracker.market.HK": "港股",
+  "holdingTracker.market.US": "美股",
+
   // Holding modal
   "modal.holding.titleAdd": "添加股票持仓",
   "modal.holding.titleEdit": "编辑股票持仓",
@@ -1247,10 +1316,15 @@ const zh: TranslationStrings = {
   "modal.holding.nameAutoHint": "输入有效代码后自动填充名称",
   "modal.holding.shares": "持股数",
   "modal.holding.sharesPlaceholder": "持有股数",
+  "modal.holding.costPrice": "摊薄成本",
+  "modal.holding.costPricePlaceholder": "每股摊薄成本（原币，可为负）",
+  "modal.holding.costPriceHint":
+    "可为负或 0；≤0 时显示「已回本」，收益率不适用。刷新行情不会覆盖该值。",
   "modal.holding.save": "保存",
   "modal.holding.invalidSymbol": "请输入股票代码",
   "modal.holding.invalidShares": "请输入有效的正数股数",
   "modal.holding.symbolNotFound": "未找到该股票代码",
+  "modal.holding.invalidCostPrice": "请输入有效的摊薄成本",
   "modal.holding.saved": "持仓已保存！",
 
   // Holdings manage modal
@@ -1389,7 +1463,11 @@ const zh: TranslationStrings = {
   "acc.form.section.strategy": "建仓策略",
   "acc.form.section.text": "投资逻辑与复盘",
   "acc.form.name": "标的名称",
+  "acc.form.namePlaceholder": "由代码自动带出，可自行修改",
   "acc.form.symbol": "标的代码",
+  "acc.form.symbolPlaceholder": "如 513100 / 00700 / VOO",
+  "acc.form.symbolHint": "离开输入框自动带出名称、市场、币种与参考价",
+  "acc.form.symbolLooking": "正在拉取行情…",
   "acc.form.market": "市场",
   "acc.form.assetType": "资产类型",
   "acc.form.currency": "计价币种",

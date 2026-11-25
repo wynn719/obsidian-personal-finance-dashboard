@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Notice } from "obsidian";
 import { Icon } from "../icon";
 import { t } from "../../i18n";
+import { CardChip, CardHeader, CardIconButton, CardSegment } from "./card-header";
 import { ETF_PREMIUM_THRESHOLD } from "../../etf-premium-service";
 import { refreshEtfPremiums } from "../../market-refresh";
 import { formatClockTime } from "../../utils";
@@ -96,49 +97,37 @@ export function EtfPremiumSection({ store }: EtfPremiumSectionProps) {
 
   return (
     <div className="finance-section finance-market-section finance-etf-section">
-      <h2 className="finance-holdings-title">
-        <span>
-          <Icon name="scale" /> {t("etfPremium.title")}
-          {rows.length > 0 ? (
-            <span className="finance-count-chip">
-              {t("market.count", { count: rows.length })}
-            </span>
-          ) : null}
-        </span>
-        <span className="finance-market-head-right">
-          {rows.length > 0 ? (
-            <span className="finance-etf-filter">
-              <button
-                className={!showAll ? "finance-etf-filter-active" : undefined}
-                onClick={() => setShowAll(false)}
-              >
-                {t("etfPremium.filter.low")}
-              </button>
-              <button
-                className={showAll ? "finance-etf-filter-active" : undefined}
-                onClick={() => setShowAll(true)}
-              >
-                {t("etfPremium.filter.all")}
-              </button>
-            </span>
-          ) : null}
-          {lastUpdated ? (
-            <span className="finance-quote-time">
-              {t("market.updatedAt", { time: formatClockTime(lastUpdated) })}
-            </span>
-          ) : null}
-          <button
-            className={`finance-refresh-btn${
-              refreshing ? " finance-btn-spinning" : ""
-            }`}
-            onClick={handleRefresh}
-            disabled={refreshing}
-            title={t("etfPremium.btn.refresh")}
-          >
-            <Icon name="refresh-cw" />
-          </button>
-        </span>
-      </h2>
+      <CardHeader
+        icon="scale"
+        title={t("etfPremium.title")}
+        chips={
+          rows.length > 0 ? (
+            <CardChip>{t("market.count", { count: rows.length })}</CardChip>
+          ) : null
+        }
+        aside={lastUpdated ? t("market.updatedAt", { time: formatClockTime(lastUpdated) }) : null}
+        actions={
+          <>
+            {rows.length > 0 ? (
+              <CardSegment
+                value={showAll ? "all" : "low"}
+                onChange={(v) => setShowAll(v === "all")}
+                options={[
+                  { value: "low", label: t("etfPremium.filter.low") },
+                  { value: "all", label: t("etfPremium.filter.all") },
+                ]}
+              />
+            ) : null}
+            <CardIconButton
+              icon="refresh-cw"
+              label={t("etfPremium.btn.refresh")}
+              onClick={handleRefresh}
+              disabled={refreshing}
+              spinning={refreshing}
+            />
+          </>
+        }
+      />
 
       {visible.length > 0 ? (
         <DataTable

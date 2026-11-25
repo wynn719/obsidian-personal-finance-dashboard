@@ -8,9 +8,10 @@ import { t } from "../../i18n";
 import type { HoldingFormProps } from "../types";
 
 /**
- * 添加/编辑持仓：只需填写股票代码 + 持股数。
+ * 添加/编辑持仓：股票代码 + 持股数必填，摊薄成本选填。
  * 股票名称由行情接口写入（只读展示），代码失焦时自动拉取；
- * 查不到名称则无法保存。市值在「刷新行情」时按 股数 × 现价 写回。
+ * 查不到名称则无法保存。市值在「刷新行情」时按 股数 × 现价 写回；
+ * 摊薄成本允许为负或 0（成本已收回），刷新行情不会覆盖。
  */
 export function HoldingForm({
   store,
@@ -20,6 +21,11 @@ export function HoldingForm({
   const [symbol, setSymbol] = useState(existingHolding?.symbol ?? "");
   const [shares, setShares] = useState(
     existingHolding?.shares ? String(existingHolding.shares) : "",
+  );
+  const [costPrice, setCostPrice] = useState(
+    existingHolding?.costPrice !== undefined
+      ? String(existingHolding.costPrice)
+      : "",
   );
   // Existing holding: show persisted name; new entry: filled after lookup
   const [name, setName] = useState(existingHolding?.name ?? "");
@@ -52,6 +58,8 @@ export function HoldingForm({
   const handleSubmit = async () => {
     const symbolCode = symbol.trim();
     const sharesNum = parseFloat(shares);
+    const costNum = Number(costPrice);
+    const hasCost = costPrice.trim() !== "";
 
     if (!symbolCode) {
       new Notice(t("modal.holding.invalidSymbol"));
@@ -59,6 +67,10 @@ export function HoldingForm({
     }
     if (isNaN(sharesNum) || sharesNum <= 0) {
       new Notice(t("modal.holding.invalidShares"));
+      return;
+    }
+    if (hasCost && !Number.isFinite(costNum)) {
+      new Notice(t("modal.holding.invalidCostPrice"));
       return;
     }
     if (!name.trim() || !currency) {
@@ -89,6 +101,13 @@ export function HoldingForm({
           ? existingHolding.amount
           : roundAmount(sharesNum * (existingHolding?.price ?? 0)),
       price: symbolUnchanged ? existingHolding?.price : undefined,
+      // 换了代码就不把旧标的的摊薄成本带过去
+      costPrice:
+        existingHolding && !symbolUnchanged
+          ? undefined
+          : hasCost
+            ? roundAmount(costNum, 4)
+            : undefined,
       priceChangePercent: symbolUnchanged
         ? existingHolding?.priceChangePercent
         : undefined,
@@ -122,9 +141,17 @@ export function HoldingForm({
           placeholder={t("modal.holding.symbolPlaceholder")}
           value={symbol}
           onChange={(e) => {
-            setSymbol(e.target.value);
+            const next = e.target.value;
+            setSymbol(next);
             // Symbol changed → previous lookup result is stale
             setLookedUp(Boolean(existingHolding?.name));
+            // 旧摊薄成本属于旧标的，代码一变就清空，避免误存
+            if (
+              existingHolding &&
+              next.trim().toUpperCase() !== existingHolding.symbol.toUpperCase()
+            ) {
+              setCostPrice("");
+            }
           }}
           onBlur={handleSymbolLookup}
         />
@@ -170,6 +197,22 @@ export function HoldingForm({
           value={shares}
           onChange={(e) => setShares(e.target.value)}
         />
+      </label>
+
+      <label className="finance-field">
+        <span className="finance-field-label">
+          {t("modal.holding.costPrice")}
+        </span>
+        <input
+          type="number"
+          step="any"
+          placeholder={t("modal.holding.costPricePlaceholder")}
+          value={costPrice}
+          onChange={(e) => setCostPrice(e.target.value)}
+        />
+        <span className="finance-field-hint">
+          {t("modal.holding.costPriceHint")}
+        </span>
       </label>
 
       <button className="finance-btn finance-btn-cta" onClick={handleSubmit}>

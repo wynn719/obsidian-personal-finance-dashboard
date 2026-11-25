@@ -73,11 +73,11 @@ Central persistence manager. Core design:
 
 `FinanceDashboardView` extends `ItemView`. It is a thin shell: it clears `contentEl`, adds the `finance-dashboard` class and mounts the Preact app once via `createRoot` (`FinanceApp`). All rendering happens inside Preact components; the view also exposes `openForm(spec)` so command-palette entries can push a form into the same secondary-page stack.
 
-`FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state (`home` / `workbench` / `assets`) and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification. On full layouts the three tabs become a fixed, full-height left icon rail (`SideNav`, blue square active tile); only the right main column scrolls. Compact / mobile keep the top text tab bar, and both are hidden while a secondary form page is open.
+`FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state (`home` / `workbench` / `assets`) and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification. Only two navigation forms exist: mobile (<768) uses a sticky, full-bleed top tab bar (`Tabs`, icon + label, active label bold + accent underline); compact / full (≥768) use a flush-left icon rail (`SideNav`, blue square active tile) that hugs the view's left/top/bottom edges, with only the right main column scrolling. The old compact segmented/capsule control is gone. Compact / full are app-shell layouts; compact keeps the Obsidian floating action-bar reserve as bottom padding inside the scroll container. Both navs are hidden while a secondary form page is open.
 
 Tab contents:
 1. **Home** — header actions (mask / add snapshot / edit holdings / refresh); latest-snapshot total assets + MoM, asset allocation vs target, asset-distribution doughnut, and the live stock holdings treemap. Always uses the latest snapshot, never the Allocation period.
-2. **Workbench** — accumulation tracker + the three market-signal modules.
+2. **Workbench** — accumulation tracker + holdings tracker + the three market-signal modules.
 3. **Allocation** — page-level period selector (month / quarter / YTD / last 6 months / custom) with contextual picker and range caption; period income/expense/surplus/dividend strip, dividend summary, Bar+Line monthly cash-flow chart, monthly total-assets line chart, monthly overview table, and cash-flow details. Only range-based modules live here.
 
 Number masking: `maskNumbers` boolean toggles all financial values to `"***"`.
@@ -89,11 +89,15 @@ All create/edit forms are described by one `FinanceFormSpec` union (`form-regist
 - `Esc` pops one level: form → previous page; accumulation detail → list → workbench.
 - Command-palette entries call `FinanceDashboardView.openForm(spec)`, which reuses/creates the dashboard leaf and feeds the same stack (with a pending-spec queue if React has not mounted yet).
 
-`FinanceFormSpec` covers snapshots (month categories), cash flow (income/expense categories), dividends (stock-name datalist), holdings (single holding / holdings table), and accumulation plans/trades. Forms validate input, call the corresponding store method, and show `Notice` on success.
+`FinanceFormSpec` covers snapshots (month categories), cash flow (income/expense categories), dividends (stock-name datalist), holdings (single holding / holdings table), and accumulation plans/trades. The holding form also captures an optional per-share diluted `costPrice` in the native currency (may be ≤ 0), used by the workbench holdings tracker. Forms validate input, call the corresponding store method, and show `Notice` on success.
+
+### Holdings tracker (workbench)
+
+`src/holdings-tracker.ts` is a pure module (no `obsidian` import): it maps `StockHolding[]` to card rows, computes `(price − costPrice) / costPrice × 100` for positive costs, handles `costPrice ≤ 0` as a recovered holding (no return, holding P/L instead), sorts accordingly, and groups rows into A-share / HK / US by trading currency. `src/react/components/holding-tracker.tsx` renders the card with `CardHeader` + `DataTable`, reuses `useQuoteRefresh` for manual refresh, and opens the existing holdings manager through `onEditHoldings`. The card is mounted in the workbench masonry after `AccumulationCard`.
 
 ### Models — `src/models.ts`
 
-Core interfaces: `AssetSnapshot` (monthly, flat category list), `CashFlowRecord`, `DividendRecord`, `TargetAllocation`, `FinanceSettings`, `FinanceData`. Default settings use Chinese category presets (货币短债, 中长债, 黄金, 高股息, 港美A).
+Core interfaces: `AssetSnapshot` (monthly, flat category list), `CashFlowRecord`, `DividendRecord`, `StockHolding` (including optional diluted `costPrice`), `TargetAllocation`, `FinanceSettings`, `FinanceData`. Default settings use Chinese category presets (货币短债, 中长债, 黄金, 高股息, 港美A).
 
 ### i18n — `src/i18n.ts`
 

@@ -84,6 +84,12 @@ export interface StockHolding {
   fxRate: number;
   /** Last fetched price (per share, in native currency) */
   price?: number;
+  /**
+   * Per-share diluted cost in native currency (may be ≤ 0 after partial
+   * sells). When ≤ 0 the holding return is not applicable and the card
+   * shows "recovered" with the holding P/L amount instead.
+   */
+  costPrice?: number;
   /** Day change percent from last quote fetch, e.g. 1.84 means +1.84% */
   priceChangePercent?: number;
   /** Timestamp (ISO string) of the last successful quote refresh */

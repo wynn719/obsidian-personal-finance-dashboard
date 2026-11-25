@@ -169,10 +169,21 @@ export async function fetchQuotes(
   return { quotes };
 }
 
-/** Fetch the display name + currency for a symbol (used to auto-fill the form) */
-export async function fetchQuoteName(
-  symbol: string,
-): Promise<{ name: string; currency: HoldingCurrency } | null> {
+export interface SymbolLookup {
+  /** Stock name, e.g. "招商银行" */
+  name: string;
+  /** Native trading currency */
+  currency: HoldingCurrency;
+  /** Latest price in native currency */
+  price: number;
+}
+
+/**
+ * Fetch the display name, currency and latest price for a symbol.
+ * Used to auto-fill forms (holdings / accumulation plans).
+ * Returns null when the symbol cannot be resolved or the API has no data.
+ */
+export async function fetchQuoteName(symbol: string): Promise<SymbolLookup | null> {
   const res = resolveSymbol(symbol);
   if (!res) return null;
   try {
@@ -187,7 +198,7 @@ export async function fetchQuoteName(
     const name = fields[1]?.trim();
     const price = parseFloat(fields[3]);
     return name && !isNaN(price) && price > 0
-      ? { name, currency: res.currency }
+      ? { name, currency: res.currency, price }
       : null;
   } catch {
     return null;

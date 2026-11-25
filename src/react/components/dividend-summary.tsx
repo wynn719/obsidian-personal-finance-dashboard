@@ -1,6 +1,6 @@
 import { formatCurrencyCompact } from "../../utils";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
+import { CardChip, CardHeader } from "./card-header";
 import { DataTable, type Column } from "./data-table";
 import type { DividendSummaryRow } from "../../calculator";
 import type { DividendSummaryTableProps } from "../types";
@@ -57,9 +57,11 @@ export function DividendSummaryTable({
 
   return (
     <div className="finance-section finance-dividend-section">
-      <h2>
-        <Icon name="target" /> {t("dividend.title")} ({periodLabel})
-      </h2>
+      <CardHeader
+        icon="target"
+        title={t("dividend.title")}
+        chips={<CardChip>{periodLabel}</CardChip>}
+      />
       <DataTable
         columns={columns}
         rows={rows}

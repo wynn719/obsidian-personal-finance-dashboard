@@ -1129,9 +1129,10 @@ class MarkdownSerializer {
 //   Finance/Misc.md
 //
 //   # Stock Holdings
-//   | Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | UpdatedAt |
-//   |------|--------|--------|--------|-------|---------|----------|--------|-----------|
-//   | 五粮液 | 257800 | 000858 | 3600 | 71.83 | 0.79 | CNY | 1 | 2026-09-01T16:00:00+08:00 |
+//   | Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | CostPrice | UpdatedAt |
+//   |------|--------|--------|--------|-------|---------|----------|--------|-----------|-----------|
+//   | 五粮液 | 257800 | 000858 | 3600 | 71.83 | 0.79 | CNY | 1 | -8.5 | 2026-09-01T16:00:00+08:00 |
+//   (CostPrice is the per-share diluted cost; it may be negative or zero.)
 //
 //   # Index Signal
 //   | IndexCode | Name | TradeDate | Close | MA250 | Deviation% | Zone | UpdatedAt |
@@ -1213,14 +1214,18 @@ function parseHoldingRows(lines: string[]): StockHolding[] {
         headerParsed = true;
         continue; // Skip separator row (|---|---|---|)
       }
-      const cells = parseMarkdownTableRow(line);
+      // Keep empty cells: an empty CostPrice followed by UpdatedAt must not
+      // shift the timestamp into the cost column.
+      const cells = parseTableRowKeepEmpty(line);
       if (cells.length >= 2) {
-        // Current 9-column: Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | UpdatedAt
+        // Current 10-column: Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | CostPrice | UpdatedAt
+        // Legacy 9-column: same without CostPrice (cost stays undefined)
         // Legacy 8-column (with Note): Note dropped
         // Legacy 7-column (without Currency/FXRate): currency inferred from symbol
         // Legacy 3-column (Name | Amount | Note): only name/amount survive
         const hasQuoteCols = cells.length >= 6;
         const hasCurrencyCols = cells.length >= 8;
+        const hasCostCol = cells.length >= 10;
         const name = cells[0];
         // Normalize legacy float artifacts (60671.36000000001 → 60671.36),
         // so old files self-heal on the next save
@@ -1236,8 +1241,14 @@ function parseHoldingRows(lines: string[]): StockHolding[] {
           : undefined;
         let fxRate = hasCurrencyCols ? parseFloat(cells[7]) || 0 : 0;
         let quoteTime: string | undefined;
+        let costPrice: number | undefined;
 
-        if (cells.length >= 9) {
+        if (hasCostCol) {
+          const cost = parseFloat(cells[8]);
+          // 摊薄成本允许为负或 0；空 cell / 非法文本才视为未填写
+          costPrice = Number.isFinite(cost) ? roundAmount(cost, 4) : undefined;
+          quoteTime = cells[9] || undefined;
+        } else if (cells.length >= 9) {
           quoteTime = cells[8] || undefined;
         } else if (cells.length >= 8) {
           // Legacy 8-column: cells[6]=Note, cells[7]=UpdatedAt — wait for
@@ -1272,6 +1283,7 @@ function parseHoldingRows(lines: string[]): StockHolding[] {
           currency,
           fxRate,
           price: price > 0 ? price : undefined,
+          costPrice,
           priceChangePercent: hasQuoteCols ? changePct : undefined,
           quoteTime: quoteTime || undefined,
         });
@@ -1412,10 +1424,10 @@ export class MiscMarkdownSerializer {
 
     if (data.stockHoldings.length > 0) {
       parts.push(
-        "| Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | UpdatedAt |",
+        "| Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | CostPrice | UpdatedAt |",
       );
       parts.push(
-        "|------|--------|--------|--------|-------|---------|----------|--------|-----------|",
+        "|------|--------|--------|--------|-------|---------|----------|--------|-----------|-----------|",
       );
 
       // Sort by CNY market value descending (primary ordering for the allocation view)
@@ -1435,7 +1447,7 @@ export class MiscMarkdownSerializer {
             h.price ?? ""
           } | ${h.priceChangePercent ?? ""} | ${h.currency ?? "CNY"} | ${
             h.fxRate ?? 1
-          } | ${h.quoteTime ?? ""} |`,
+          } | ${h.costPrice ?? ""} | ${h.quoteTime ?? ""} |`,
         );
       }
       parts.push("");

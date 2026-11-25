@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Notice } from "obsidian";
-import { Icon } from "../icon";
 import { t } from "../../i18n";
+import { CardChip, CardHeader, CardIconButton } from "./card-header";
 import { refreshDividendYields } from "../../market-refresh";
 import { formatClockTime } from "../../utils";
 import { DataTable, type Column } from "./data-table";
@@ -105,38 +105,32 @@ export function DividendYieldSection({
 
   return (
     <div className="finance-section finance-market-section finance-dy-section">
-      <h2 className="finance-holdings-title">
-        <span>
-          <Icon name="percent" /> {t("dividendYield.title")}
-          {rows.length > 0 ? (
-            <span className="finance-count-chip">
-              {t("market.count", { count: rows.length })}
-            </span>
-          ) : null}
-        </span>
-        <span className="finance-market-head-right">
-          <button
-            className={`finance-refresh-btn${
-              refreshing ? " finance-btn-spinning" : ""
-            }`}
+      <CardHeader
+        icon="percent"
+        title={t("dividendYield.title")}
+        chips={
+          rows.length > 0 ? (
+            <CardChip>{t("market.count", { count: rows.length })}</CardChip>
+          ) : null
+        }
+        aside={
+          lastUpdated
+            ? t("market.updatedAt", { time: formatClockTime(lastUpdated) })
+            : null
+        }
+        actions={
+          <CardIconButton
+            icon="refresh-cw"
+            label={t("dividendYield.btn.refresh")}
             onClick={handleRefresh}
             disabled={refreshing}
-            title={t("dividendYield.btn.refresh")}
-          >
-            <Icon name="refresh-cw" />
-          </button>
-        </span>
-      </h2>
+            spinning={refreshing}
+          />
+        }
+      />
 
       {rows.length > 0 ? (
-        <div className="finance-dy-meta">
-          <span>{t("dividendYield.sortNote")}</span>
-          {lastUpdated ? (
-            <span className="finance-dy-updated">
-              {formatClockTime(lastUpdated)}
-            </span>
-          ) : null}
-        </div>
+        <p className="finance-card-caption">{t("dividendYield.sortNote")}</p>
       ) : null}
 
       <DataTable

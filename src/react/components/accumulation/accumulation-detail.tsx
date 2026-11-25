@@ -19,6 +19,7 @@ import type {
 import type { AccumulationStore } from "../../../accumulation/store";
 import { t } from "../../../i18n";
 import { Icon } from "../../icon";
+import { CardChip, CardHeader, CardIconButton } from "../card-header";
 import { DataTable, type Column } from "../data-table";
 import { AccBadge } from "./accumulation-badge";
 import { AccumulationCompare } from "./accumulation-compare";
@@ -67,30 +68,28 @@ function ProseEditor({
 
   return (
     <div className="finance-section">
-      <h2 className="finance-acc-head">
-        <span>
-          <Icon name={icon} />
-          {title}
-        </span>
-        <span className="finance-acc-head-actions">
-          {editing ? (
-            <button className="finance-btn-small" onClick={save} title={t("acc.detail.textSave")}>
-              <Icon name="check" />
-            </button>
+      <CardHeader
+        icon={icon}
+        title={title}
+        actions={
+          editing ? (
+            <CardIconButton
+              icon="check"
+              label={t("acc.detail.textSave")}
+              onClick={save}
+            />
           ) : (
-            <button
-              className="finance-btn-small"
+            <CardIconButton
+              icon="pencil"
+              label={t("acc.detail.textEdit")}
               onClick={() => {
                 setDraft(value);
                 setEditing(true);
               }}
-              title={t("acc.detail.textEdit")}
-            >
-              <Icon name="pencil" />
-            </button>
-          )}
-        </span>
-      </h2>
+            />
+          )
+        }
+      />
       {editing ? (
         <textarea
           className="finance-acc-prose-input"
@@ -308,15 +307,15 @@ export function AccumulationDetail({
       ) : null}
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="gauge" />
-            {t("acc.detail.overview")}
-            <span className="finance-holding-symbol">
+        <CardHeader
+          icon="gauge"
+          title={t("acc.detail.overview")}
+          chips={
+            <CardChip>
               {marketLabel(plan.market)} · {assetTypeLabel(plan.assetType)} · {plan.currency}
-            </span>
-          </span>
-        </h2>
+            </CardChip>
+          }
+        />
         <div className="finance-acc-metric-grid">
           {metricItems.map((item) => (
             <div className="finance-acc-metric" key={item.label}>
@@ -336,12 +335,7 @@ export function AccumulationDetail({
       </div>
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="target" />
-            {t("acc.detail.next.title")}
-          </span>
-        </h2>
+        <CardHeader icon="target" title={t("acc.detail.next.title")} />
         {next ? (
           <div className="finance-acc-next" data-reached={next.priceReached ? "true" : undefined}>
             <div className="finance-acc-next-item">
@@ -417,12 +411,7 @@ export function AccumulationDetail({
       </div>
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="git-commit" />
-            {t("acc.detail.stages")}
-          </span>
-        </h2>
+        <CardHeader icon="git-commit" title={t("acc.detail.stages")} />
         <StageTimeline
           views={views}
           maskNumbers={maskNumbers}
@@ -433,12 +422,7 @@ export function AccumulationDetail({
       </div>
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="columns" />
-            {t("acc.detail.compare")}
-          </span>
-        </h2>
+        <CardHeader icon="columns" title={t("acc.detail.compare")} />
         <AccumulationCompare
           rows={compareRows}
           totalBudgetCents={plan.totalBudgetCents}
@@ -447,22 +431,18 @@ export function AccumulationDetail({
       </div>
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="list" />
-            {t("acc.detail.trades")}
-          </span>
-          <span className="finance-acc-head-actions">
-            <button
-              className="finance-btn-small"
+        <CardHeader
+          icon="list"
+          title={t("acc.detail.trades")}
+          actions={
+            <CardIconButton
+              icon="plus"
+              label={t("acc.action.addTrade")}
               onClick={() => onOpenTrade(plan.id)}
               disabled={broken}
-              title={t("acc.action.addTrade")}
-            >
-              <Icon name="plus" />
-            </button>
-          </span>
-        </h2>
+            />
+          }
+        />
         <AccumulationTrades
           trades={store.getTrades(plan.id)}
           stageLabelOf={stageLabelOf}
@@ -474,26 +454,24 @@ export function AccumulationDetail({
       </div>
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="trending-down" />
-            {t("acc.detail.price.title")}
-          </span>
-          <span className="finance-acc-head-actions">
-            {drawdown.incomplete ? (
-              <span className="finance-acc-muted">{t("acc.warning.incomplete")}</span>
+        <CardHeader
+          icon="trending-down"
+          title={t("acc.detail.price.title")}
+          aside={
+            drawdown.incomplete ? (
+              t("acc.warning.incomplete")
             ) : (
               <>
-                <span className="finance-acc-muted">
+                <span>
                   {t("acc.detail.maxLoss")} {formatPct(drawdown.maxLossPct)}
                 </span>
-                <span className="finance-acc-muted">
+                <span>
                   {t("acc.detail.maxGain")} {formatPct(drawdown.maxGainPct)}
                 </span>
               </>
-            )}
-          </span>
-        </h2>
+            )
+          }
+        />
         <AccumulationPriceInline
           plan={plan}
           onSave={(date, price) => store.setPrice(plan.id, price, date)}
@@ -501,12 +479,7 @@ export function AccumulationDetail({
       </div>
 
       <div className="finance-section">
-        <h2 className="finance-acc-head">
-          <span>
-            <Icon name="history" />
-            {t("acc.detail.adjustments")}
-          </span>
-        </h2>
+        <CardHeader icon="history" title={t("acc.detail.adjustments")} />
         <DataTable
           columns={adjustmentColumns}
           rows={store.getAdjustments(plan.id)}

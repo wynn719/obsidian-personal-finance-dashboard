@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatCurrencyCompact } from "../../utils";
 import { t } from "../../i18n";
 import { Icon } from "../icon";
+import { CardHeader } from "./card-header";
 import { DataTable, type Column } from "./data-table";
 import type { CashFlowRecord } from "../../models";
 import type { CashFlowDetailsTableProps } from "../types";
@@ -103,9 +104,7 @@ export function CashFlowDetailsTable({
 
   return (
     <div className="finance-section finance-cashflow-section">
-      <h2>
-        <Icon name="clipboard-list" /> {t("cashFlow.title")}
-      </h2>
+      <CardHeader icon="clipboard-list" title={t("cashFlow.title")} />
       {records.length === 0 ? (
         <p className="finance-empty">{t("cashFlow.empty")}</p>
       ) : (

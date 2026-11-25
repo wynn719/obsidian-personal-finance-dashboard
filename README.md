@@ -19,6 +19,7 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
 - 💸 **Cash Flow Management** — Record income and expenses with categories, filterable and paginated
 - 🏦 **Dividend Tracking** — Log dividend income by stock, with autocomplete and yearly summaries
 - 🗂️ **Stock Holdings Treemap** — Home-tab module with a treemap + details table for stock holdings; just enter a stock code (A-share / HK / US) + share count — names auto-fetch, one-click quote refresh computes market value (multi-currency, valued in CNY) and writes it back to the standalone `Misc.md` file
+- 🔎 **Holdings Tracker** — Workbench module grouping holdings into A-share / HK / US tables, with live price and diluted cost; diluted cost is entered in the holding form (optional, native currency, may be negative) and live quotes reuse the existing refresh path
 - 🧭 **Market Signal Modules** — Three independent, manually-refreshed modules (results cached to `Misc.md`):
   - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
   - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price
@@ -72,12 +73,12 @@ Every action is also available from the Command Palette:
 
 ### Home, Workbench & Allocation Tabs
 
-The dashboard is split into three page-level tabs; the active one is remembered across reloads (localStorage). On large screens these become a fixed, full-height left icon rail (blue square active tile); only the right column scrolls. Compact / mobile keep the top text tab bar.
+The dashboard is split into three page-level tabs; the active one is remembered across reloads (localStorage). There are only two nav forms: mobile (<768) uses a sticky full-width top tab bar (icon + label, hairline divider, bold active label + short underline) that stays visible while scrolling; compact / full (≥768, including tablet, landscape and split panes) use a flush-left icon rail (blue square active tile) that hugs the view's left, top and bottom edges, with only the right column scrolling. There is no in-between segmented/capsule state.
 
 | Tab | Contents |
 |-----|----------|
 | **Home** | Current total assets, allocation vs target, asset-distribution doughnut, stock holdings treemap + quote refresh (no period filtering) |
-| **Workbench** | Position tracker card + the three market-signal modules (MA250 strategy signal, high-dividend TTM, ETF premium) |
+| **Workbench** | Position tracker card + holdings tracker + the three market-signal modules (MA250 strategy signal, high-dividend TTM, ETF premium) |
 | **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details |
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
@@ -118,11 +119,21 @@ Budget validation is live: allocated, unallocated, and each stage's share are re
 - Use the **Edit Holdings** button in the Home header to open the holdings page; adding a holding only needs:
   - **Stock code**: A-share `600036` / HK `00700` / US `AAPL`
   - **Share count**: number of shares held
+  - **Diluted cost (optional)**: diluted cost per share in the native currency, may be negative or zero; when ≤ 0 the tracker shows "Recovered" and the holding P/L; quote refresh never overwrites it
   - The stock name is fetched automatically from the quote API
 - Click **🔄 Refresh Quotes** (holdings page top-right or the holdings card header) to fetch live prices — market value = shares × price is written back to `Misc.md` on every refresh (rounded to 2 decimals), with day change shown red-up/green-down (A-share convention)
 - Multi-currency holdings (A-share / HK / US): the quote request automatically includes live FX rates (USD/HKD → CNY); market values and shares are uniformly converted to CNY behind the scenes (the price column shows the native currency)
 - Click any treemap block (or the ✏️ button in the details table) to edit; 🗑️ to delete
 - Quotes come from Tencent's public quote API (qt.gtimg.cn), no API key required
+
+### Holdings Tracker
+
+A standalone workbench card that reads the same holdings data and splits it into **A-share / HK / US** tables (a market with no holdings gets no empty table). Each table has four columns: name / code · currency, price, diluted cost, and holding return; positive-cost rows are sorted by return, recovered rows by holding P/L, and a missing cost shows `—` plus a prompt.
+
+- **Holding return** = `(price − diluted cost) ÷ diluted cost × 100%`; price only, excluding dividends and fees. When diluted cost ≤ 0 the return is not applicable; the tracker shows "Recovered" plus the holding P/L amount
+- Price and diluted cost are both **per-share native-currency** values, so the return needs no FX conversion
+- Diluted cost is entered in the holding form and may be negative or zero; the card header links straight to the holdings manager, and its refresh button reuses the same quote request as the Home holdings card
+- No background polling: quotes refresh once when the dashboard opens (deduplicated for 5 minutes), then only when you click 🔄
 
 ### Market Signal Modules
 
@@ -250,13 +261,15 @@ Non-yearly data lives in a standalone file (default `Finance/Misc.md`). Each `#`
 ```markdown
 # Stock Holdings
 
-| Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | UpdatedAt |
-|------|--------|--------|--------|-------|---------|----------|--------|-----------|
-| 五粮液 | 258588 | 000858 | 3600 | 71.83 | 0.79 | CNY | 1 | 2026-09-01T16:00:00+08:00 |
-| 腾讯控股 | 189802 | 00700 | 430 | 441.4 | -2.56 | HKD | 0.857 | 2026-09-01T16:00:00+08:00 |
+| Name | Amount | Symbol | Shares | Price | Change% | Currency | FXRate | CostPrice | UpdatedAt |
+|------|--------|--------|--------|-------|---------|----------|--------|-----------|-----------|
+| 五粮液 | 258588 | 000858 | 3600 | 71.83 | 0.79 | CNY | 1 | 60.5 | 2026-09-01T16:00:00+08:00 |
+| 腾讯控股 | 189802 | 00700 | 430 | 441.4 | -2.56 | HKD | 0.857 | 380 | 2026-09-01T16:00:00+08:00 |
 ```
 
-`Amount` = shares × price in the native currency — recomputed and rounded to 2 decimals on every quote refresh, so the file never picks up floating-point artifacts. `FXRate` is the CNY rate at the last refresh (used to value non-CNY holdings in CNY). Share percentages are computed at runtime from the total amount — nothing to maintain by hand.
+`Amount` = shares × price in the native currency — recomputed and rounded to 2 decimals on every quote refresh, so the file never picks up floating-point artifacts. `FXRate` is the CNY rate at the last refresh (used to value non-CNY holdings in CNY). `CostPrice` is the per-share diluted cost in the native currency (optional, may be negative or zero): when > 0 it feeds the Holdings Tracker return; when ≤ 0 the card shows "Recovered" and the holding P/L instead. Quote refresh never changes it. Share percentages are computed at runtime from the total amount — nothing to maintain by hand.
+
+> Files written by older versions (9 columns, no `CostPrice`) still load; the next save upgrades them to 10 columns.
 
 **Market signal caches** — written by the three signal modules on each manual refresh (also safe to edit by hand):
 
@@ -360,6 +373,7 @@ src/
 ├── index-signal-service.ts     # MA250 strategy signal (csindex.com.cn)
 ├── etf-premium-service.ts      # Nasdaq/S&P QDII ETF premiums (qt.gtimg.cn)
 ├── dividend-yield-service.ts   # TTM dividend yields (East Money + quotes)
+├── holdings-tracker.ts         # Pure holdings tracker math (return + sorting)
 ├── market-refresh.ts           # Single entry point for the four remote refreshes
 ├── market-code.ts              # A-share exchange prefix table
 ├── models.ts                   # TypeScript interfaces & defaults

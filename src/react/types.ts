@@ -184,6 +184,12 @@ export interface DividendYieldSectionProps {
 export interface EtfPremiumSectionProps {
   store: DataStore;
 }
+export interface HoldingTrackerSectionProps {
+  store: DataStore;
+  maskNumbers: boolean;
+  /** 打开现有持仓管理页，补录 / 修改摊薄成本 */
+  onEditHoldings: () => void;
+}
 
 // ===== Tabs（页面级 tab 条） =====
 export interface TabItem {
@@ -195,6 +201,4 @@ export interface TabsProps {
   value: string;
   onChange: (value: string) => void;
   items: TabItem[];
-  /** e.g. finance-tabs-top: hidden on full layouts in favour of the side nav */
-  className?: string;
 }

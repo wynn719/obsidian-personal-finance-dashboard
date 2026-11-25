@@ -52,8 +52,11 @@
   /* 卡片标题 → 内容区的间距（全端统一）：内容区本身不再加内边距，
      这条 8px 是标题和内容之间唯一的呼吸量 */
   --fd-title-content-gap: 8px;
-  /* 卡片标题里「图标 → 文字」的间距（全端统一），三种历史取值已归一。 */
-  --fd-title-icon-gap: 8px;
+  /* 卡片标题行（全端统一）：图标→标题、标题→药丸、右侧簇内部，全部取同一个间距。
+     基准是「红利低波」信号卡；任何卡片标题都不再自写 gap。 */
+  --fd-card-head-gap: 8px;
+  /* 卡片标题图标尺寸（与标题同高，比 1.1em 更稳定：图标不随标题字号漂） */
+  --fd-card-title-icon: 14px;
   /* 卡片内边距（全端统一）：改这一处，所有卡片一起变 */
   --fd-card-padding: 12px;
   /* 窄屏底部为 Obsidian 操作栏预留的高度。操作栏是悬浮的，内容必须留出可滚动空间，
@@ -436,50 +439,9 @@
   margin-left: 3px;
 }
 
-/* ── 卡片标题右侧的刷新按钮 ──
-   年线信号 / TTM 股息率 / ETF 溢价 / 持仓占比 四处共用，规格取自 TTM 卡。
-   与表内行操作按钮（.finance-btn-small）分开维护：两者形态接近，
-   但刷新按钮是卡片级控件，尺寸口径不一样（22×22 全端统一）。 */
-.finance-refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: var(--fd-radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background-color var(--fd-transition-fast),
-    color var(--fd-transition-fast);
-}
-
-.finance-refresh-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.finance-refresh-btn:active {
-  background: var(--background-modifier-hover);
-}
-
-.finance-refresh-btn .finance-icon svg,
-.finance-refresh-btn .finance-icon svg.svg-icon {
-  width: 14px;
-  height: 14px;
-  /* 显式指定而非依赖继承：这个按钮在移动端信号卡里不在 h2 内，
-     主题的 .svg-icon / button 规则都可能有更高特异性把它染成别的色 */
-  color: var(--text-muted);
-}
-
-.finance-refresh-btn:hover .finance-icon svg,
-.finance-refresh-btn:hover .finance-icon svg.svg-icon {
-  color: var(--text-normal);
-}
+/* 卡片标题右侧的卡片级按钮统一走 .finance-card-btn（见「卡片头部」一节）。
+   表内行操作按钮仍是 .finance-btn-small，两者不要混用：
+   一个是卡片级控件（22×22，卡片头内），一个是表格行内控件。 */
 
 /* 语义色类（账本口径：正绿负红） */
 .positive {
@@ -512,8 +474,158 @@
   letter-spacing: -0.01em;
   display: flex;
   align-items: center;
-  gap: var(--fd-title-icon-gap);
+  gap: var(--fd-card-head-gap);
   flex-shrink: 0;
+}
+
+/* ════════════════════════════════════════════════════════════
+   卡片头部（唯一规格，基准 = 红利低波信号卡）
+
+   一行人读序：图标 · 标题 · 药丸 · 说明 ｜……………………｜ 次要信息 · 操作按钮
+   —— 图标 14px / 标题 14px 600 / 药丸 9px 灰底 / 按钮 22×22，全端一档
+   —— 所有横向间距取 --fd-card-head-gap，标题→内容取 --fd-title-content-gap
+   —— 各模块不得再覆盖 font-size / gap / margin（改这里一处，全站一起变）
+   ════════════════════════════════════════════════════════════ */
+.finance-card-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: var(--fd-space-1);
+  min-width: 0;
+}
+
+.finance-card-head-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fd-card-head-gap);
+  min-width: 0;
+}
+
+.finance-card-head-title {
+  white-space: nowrap;
+}
+
+/* 右侧簇：次要信息 + 操作按钮，永远靠右，与标题同一中轴 */
+.finance-card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fd-card-head-gap);
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+/* 药丸：数量 / 状态 / 周期。与标题同基线，不参与撑高标题行 */
+.finance-card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--fd-track);
+  color: var(--text-muted);
+  font-size: var(--fd-chip-font);
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 盘中实时：药丸 + 红点 */
+.finance-card-chip-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fd-up);
+}
+
+/* 卡片级图标按钮：22×22 全端一档（刷新 / 新建 / 全部 / 编辑）。
+   Obsidian 的 `button:not(.clickable-icon)` 特异性是 (0,1,1)，单个 class 压不住，
+   故用 .finance-card-head 前缀抬到 (0,2,0)，hover 一并重声明。 */
+.finance-card-head .finance-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--fd-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--fd-transition-fast),
+    color var(--fd-transition-fast);
+}
+
+.finance-card-head .finance-card-btn:hover,
+.finance-card-head .finance-card-btn:active {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  box-shadow: none;
+}
+
+.finance-card-head .finance-card-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+}
+
+.finance-card-head .finance-card-btn .finance-icon svg,
+.finance-card-head .finance-card-btn .finance-icon svg.svg-icon {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
+/* 卡片头下方的口径说明（排序规则 / 阈值提示）：一行灰字，不占标题行 */
+.finance-card-caption {
+  margin: 0 0 6px;
+  font-size: var(--fd-meta-font);
+  color: var(--text-faint);
+}
+
+/* 卡片头里的分段控件（ETF 低溢价 / 全部）：22px 高，与图标按钮同轴 */
+.finance-card-head .finance-card-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 0;
+  background: var(--fd-track);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.finance-card-head .finance-card-segment button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: auto;
+  height: 22px;
+  min-height: 0;
+  padding: 0 9px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.finance-card-head .finance-card-segment button:hover {
+  color: var(--text-normal);
+  background: transparent;
+}
+
+.finance-card-head .finance-card-segment button.finance-card-segment-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--fd-shadow-sm);
 }
 
 /* 标题旁的次要说明（截至月份 / 当前持仓），不抢标题层级 */
@@ -527,37 +639,50 @@
 
 /* 仪表盘直系 section、tab 面板内 section、summary-grid / market-grid 内 section：统一的平面卡片壳
    规格：圆角 12 / 零描边 / 单层轻阴影（全端一致，取值见 --fd-card-*） */
-/* ── 页面级 tab 条（工作台 / 资产配置）：分段控件（轨道 + 白色选中块），全端一致 ── */
+/* ── 页面级 tab 条（主页 / 工作台 / 资产配置）────────────────────────────
+   只有两套导航形态，没有中间的胶囊态：
+   - compact / full（≥768）：左侧图标栏（.finance-side-nav，见下节）
+   - mobile（<768）：吸顶的整幅 top bar（本节的 .finance-tabs）
+   顶栏是全宽、带底部发丝线的主导航，图标 + 文字；选中项靠字重 + 短下划线标识。 ── */
 .finance-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
-  gap: 3px;
-  padding: 3px;
+  gap: 0;
   box-sizing: border-box;
-  border-radius: 10px;
-  background: var(--fd-track);
-  margin-bottom: var(--fd-block-gap);
-  /* 桌面限宽：两个中文标签不需要横跨整个画布；移动端仍铺满（见 13 节覆盖） */
-  width: min(100%, 320px);
+  /* 负边距抵消页面 16px 左右留白，让栏贴住容器边缘；
+     顶部留白由栏接管（mobile 的 padding-top 为 0，见 13 节） */
+  margin: 0 calc(-1 * var(--fd-space-4)) var(--fd-block-gap);
+  padding: 0;
+  border-radius: 0;
+  /* 必须是不透明底色：滚动时卡片从栏下穿过，不能透出来 */
+  background: var(--fd-page-bg);
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .finance-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 1 1 0;
   gap: 6px;
+  min-width: 0;
+  min-height: 48px;
   margin-bottom: 0;
-  padding: 7px 8px;
+  padding: 0 var(--fd-space-1);
   border: none;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: color var(--fd-transition-fast),
-    background-color var(--fd-transition-fast);
+  transition: color var(--fd-transition-fast);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .finance-tab:hover {
@@ -565,19 +690,46 @@
   color: var(--text-normal);
 }
 
+/* 选中：文字提亮加粗 + 底部短横线。文字用 text-normal（accent 在浅色底上
+   对比度不足 4.5:1），accent 只承担下划线这层纯视觉提示。 */
 .finance-tab.is-active {
+  background: transparent;
+  box-shadow: none;
   color: var(--text-normal);
-  background: var(--background-primary);
-  box-shadow: var(--fd-shadow-sm);
+  font-weight: 600;
 }
 
-/* 两个中文标签已经够认，图标塞进分段控件只会挤 */
-.finance-tab svg {
-  display: none;
+.finance-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--fd-accent);
+  transform: translateX(-50%);
+}
+
+.finance-tab:focus-visible {
+  outline: 2px solid var(--fd-accent);
+  outline-offset: -4px;
+}
+
+/* 顶栏图标：16px，与文字同轴；按钮本身有文字标签，图标用于快速识别 */
+.finance-tab .finance-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.finance-tab .finance-icon svg {
+  width: 16px;
+  height: 16px;
+  color: currentColor;
 }
 
 /* ════════════════════════════════════════════════════════════
-   大屏左侧图标导航（工作台 / 资产配置）
+   侧边图标导航（compact / full：主页 / 工作台 / 资产配置）
    ════════════════════════════════════════════════════════════ */
 .finance-shell {
   display: flex;
@@ -586,15 +738,20 @@
   min-width: 0;
 }
 
-/* 大屏整体固定高度：左侧导航固定，只有右侧主内容在容器内上下滚动 */
-.finance-dashboard[data-layout="full"] {
+/* 大屏 / 紧凑（Pad、横屏、分栏）统一成 app shell：左侧图标栏固定，
+   只有右侧主内容在容器内上下滚动。页面 16px 留白与侧栏的负边距配合：
+   栏体贴住视图边缘，主内容保留 16px 边框。 */
+.finance-dashboard[data-layout="full"],
+.finance-dashboard[data-layout="compact"] {
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
+  padding: var(--fd-space-4);
   overflow: hidden;
 }
 
-.finance-dashboard[data-layout="full"] .finance-shell {
+.finance-dashboard[data-layout="full"] .finance-shell,
+.finance-dashboard[data-layout="compact"] .finance-shell {
   height: 100%;
   min-height: 0;
   align-items: stretch;
@@ -615,7 +772,8 @@
   justify-content: flex-end;
 }
 
-.finance-dashboard[data-layout="full"] .finance-shell-main {
+.finance-dashboard[data-layout="full"] .finance-shell-main,
+.finance-dashboard[data-layout="compact"] .finance-shell-main {
   height: 100%;
   min-height: 0;
   overflow-x: hidden;
@@ -623,8 +781,18 @@
   overscroll-behavior: contain;
 }
 
+/* compact 会撞上 Obsidian 的悬浮操作栏：预留量放在滚动容器内，
+   滚到底时最后一屏内容才能抬到操作栏上方（mobile 仍是整页预留） */
+.finance-dashboard[data-layout="compact"] .finance-shell-main,
+.finance-dashboard[data-layout="compact"] .finance-page-scroll {
+  padding-bottom: calc(
+    var(--fd-bottom-reserve) + env(safe-area-inset-bottom, 0px)
+  );
+}
+
 /* 表单二级页也走右侧滚动容器；toolbar 保持在滚动区顶部 */
-.finance-dashboard[data-layout="full"] .finance-page-scroll {
+.finance-dashboard[data-layout="full"] .finance-page-scroll,
+.finance-dashboard[data-layout="compact"] .finance-page-scroll {
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
@@ -634,27 +802,26 @@
 }
 
 .finance-side-nav {
-  display: none;
-  flex: 0 0 auto;
+  display: flex;
+  flex: 0 0 56px;
   flex-direction: column;
   align-items: center;
-  /* 撑满内容高度，形成完整的左侧导航条 */
   align-self: stretch;
   gap: 6px;
-  padding: 6px;
   box-sizing: border-box;
+  width: 56px;
+  /* 首个图标与主内容顶部对齐（两侧都是 16px） */
+  padding: var(--fd-space-4) 0;
   background: var(--background-primary);
-  border-radius: var(--fd-card-radius);
-  box-shadow: var(--fd-card-shadow);
+  border-right: 1px solid var(--background-modifier-border);
 }
 
-[data-layout="full"] .finance-side-nav {
-  display: flex;
-}
-
-/* 大屏不再需要顶部文字 tab 条；compact / mobile 继续使用 */
-[data-layout="full"] .finance-tabs-top {
-  display: none;
+/* full / compact：栏体从页面留白里伸出去，贴住视图的左 / 上 / 下沿
+   （主内容仍保留 16px 边距） */
+.finance-dashboard[data-layout="full"] .finance-side-nav,
+.finance-dashboard[data-layout="compact"] .finance-side-nav {
+  margin: calc(-1 * var(--fd-space-4)) 0 calc(-1 * var(--fd-space-4))
+    calc(-1 * var(--fd-space-4));
 }
 
 .finance-side-nav .finance-side-nav-btn {
@@ -715,11 +882,6 @@
 /* 隐藏面板仍保留在 DOM 中：切回时不丢卡内的筛选 / 展开状态 */
 .finance-tab-panel[data-active="false"] {
   display: none;
-}
-
-/* 移动端 tab 条铺满整行（桌面限宽 320px，见上方 .finance-tabs） */
-[data-layout="mobile"] .finance-tabs {
-  width: 100%;
 }
 
 .finance-empty {
@@ -993,21 +1155,13 @@
   height: 14px;
 }
 
-/* 标题里的包裹 span 也参与 flex 布局：否则图标在 span 内按基线落位，会比文字低 1~2px。
-   gap 用同一个 token，否则「图标→文字」在某些卡里是 0、某些是 4。 */
-.finance-section h2 > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fd-title-icon-gap);
-}
-
 /* 图标容器不被行高撑高：容器高度 = svg 高度，h2 的 align-items: center
    才能把图标和文字对齐到同一条中轴（否则图标按基线落位，肉眼偏高） */
-.finance-section h2 .finance-icon,
-.finance-holdings-title .finance-icon {
+.finance-card-head .finance-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   line-height: 0;
 }
 
@@ -1021,8 +1175,8 @@
 }
 
 .finance-section h2 .finance-icon svg {
-  width: 1.1em;
-  height: 1.1em;
+  width: var(--fd-card-title-icon);
+  height: var(--fd-card-title-icon);
   color: var(--text-muted);
 }
 
@@ -1471,22 +1625,6 @@
   max-height: 320px;
 }
 
-.finance-holdings-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--fd-space-2);
-}
-
-/* 标题里的包裹 span 是 h2 的直接子元素；必须限定 > ，
-   否则会命中嵌套在 head-right 里的过滤控件（把它的 gap 改成 8） */
-.finance-holdings-title > span {
-  display: inline-flex;
-  align-items: center;
-  /* 与 h2 同级用同一个间距 token（原来是 4px，比其它卡少一半） */
-  gap: var(--fd-title-icon-gap);
-}
-
 .finance-holding-name {
   display: inline-flex;
   align-items: center;
@@ -1560,32 +1698,9 @@
 }
 
 /* ════════════════════════════════════════════════════════════
-   12.5 市场信号模块（策略信号 / TTM 股息率 / ETF 溢价）
+   12.5 市场信号与持仓跟踪模块（策略信号 / TTM 股息率 / ETF 溢价 / 持仓股票跟踪）
+   —— 四张卡共用 CardHeader，不再各自维护标题行样式
    ════════════════════════════════════════════════════════════ */
-.finance-market-section .finance-holdings-title {
-  flex-wrap: wrap;
-  row-gap: var(--fd-space-1);
-}
-
-.finance-market-head-right {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fd-space-2);
-  margin-left: auto;
-}
-
-/* 区块标题旁的数量微标签（如「6 只」）：灰底小药丸，与标题同基线 */
-.finance-count-chip {
-  margin-left: 6px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--fd-track);
-  color: var(--text-muted);
-  font-size: var(--fd-chip-font);
-  font-weight: 400;
-  line-height: 1.6;
-  white-space: nowrap;
-}
 
 /* TTM 股息率列：只有够到高股息线才标红（阈值见 dividend-yield.tsx）。
    全表标红等于没有层级——红只留给「值得看」的那几行。 */
@@ -1597,20 +1712,55 @@
   color: var(--fd-up);
 }
 
-/* 排序与口径说明行：接在卡片标题下，时间靠右（原先是塞进 h2 右侧） */
-.finance-dy-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--fd-space-2);
-  margin: 4px 0 0;
-  font-size: var(--fd-meta-font);
-  color: var(--text-faint);
+/* 持仓跟踪的收益率列：主锚点，正负色由 cell 内的 finance-up/down 决定 */
+.finance-ht-return {
+  font-weight: 600;
 }
 
-.finance-dy-updated {
-  font-variant-numeric: tabular-nums;
+/* 摊薄成本 ≤ 0：收益率不适用，改显示「已回本」+ 浮动盈亏金额 */
+.finance-ht-recovered-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
   white-space: nowrap;
+}
+
+.finance-ht-recovered-badge {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--fd-track);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.finance-ht-pnl {
+  font-size: 10px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 持仓跟踪的市场分组：组标题 + 独立表格，组间留白靠 sibling 规则 */
+.finance-ht-group + .finance-ht-group {
+  margin-top: var(--fd-space-4);
+}
+
+.finance-ht-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--fd-space-2);
+  margin: 0 0 var(--fd-space-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.finance-ht-group-count {
+  font-weight: 400;
+  color: var(--text-faint);
 }
 
 /* —— 指数策略信号卡（紧凑三行，全端一致）—— */
@@ -1678,47 +1828,6 @@
   color: var(--text-muted);
 }
 
-/* —— ETF 溢价过滤切换：分段控件（轨道 + 白色选中块），与 tab 同一语言 —— */
-.finance-etf-filter {
-  display: inline-flex;
-  gap: 2px;
-  padding: 0;
-  background: var(--fd-track);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.finance-etf-filter button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  /* 与 .finance-refresh-btn 同高：同一行里的控件高度必须一致，切换按钮不能把标题行撑高。
-     主题会给 button 加 min-height，必须显式清零，否则实际高度不受控（曾比刷新按钮高一截） */
-  height: 22px;
-  min-height: 0;
-  padding: 0 9px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 10px;
-  font-family: inherit;
-  border-radius: 8px;
-  cursor: pointer;
-  line-height: 1;
-  box-shadow: none;
-}
-
-.finance-etf-filter button:hover {
-  color: var(--text-normal);
-}
-
-.finance-etf-filter button.finance-etf-filter-active {
-  background: var(--background-primary);
-  color: var(--text-normal);
-  box-shadow: var(--fd-shadow-sm);
-}
-
 /* 达标（溢价率 ≤ 3%）高亮 */
 .finance-etf-ok {
   color: var(--fd-positive);
@@ -1744,15 +1853,15 @@
 /* 手机：16px 页面留白 + 为 Obsidian 悬浮操作栏预留空间（叠加 iPhone 底部安全区）。
    compact（Pad / 横屏 / 分栏）同样会撞上操作栏，底部也留出。 */
 .finance-dashboard[data-layout="mobile"] {
-  padding: 16px 16px
+  /* 顶部留给吸顶 top bar；左右 16px 与栏的负边距配套；底部给 Obsidian 悬浮操作栏 */
+  padding: 0 var(--fd-space-4)
     calc(var(--fd-bottom-reserve) + env(safe-area-inset-bottom, 0px));
   min-height: 100%;
 }
 
-.finance-dashboard[data-layout="compact"] {
-  padding-bottom: calc(
-    var(--fd-bottom-reserve) + env(safe-area-inset-bottom, 0px)
-  );
+/* 二级页（表单）没有顶部栏，补回被顶栏接管的页面顶部间距 */
+[data-layout="mobile"] .finance-page-scroll {
+  padding-top: var(--fd-space-4);
 }
 
 /* 视图容器本身也染同一灰底，否则 contentEl 之外的边距仍是主题底色 */
@@ -1861,6 +1970,27 @@
   width: 20%;
 }
 
+/* 持仓跟踪：名称 / 现价 / 成本价 / 收益率 四列 */
+[data-layout="mobile"] .finance-ht-table th:nth-child(1),
+[data-layout="mobile"] .finance-ht-table td:nth-child(1) {
+  width: 38%;
+}
+
+[data-layout="mobile"] .finance-ht-table th:nth-child(2),
+[data-layout="mobile"] .finance-ht-table td:nth-child(2) {
+  width: 20%;
+}
+
+[data-layout="mobile"] .finance-ht-table th:nth-child(3),
+[data-layout="mobile"] .finance-ht-table td:nth-child(3) {
+  width: 21%;
+}
+
+[data-layout="mobile"] .finance-ht-table th:nth-child(4),
+[data-layout="mobile"] .finance-ht-table td:nth-child(4) {
+  width: 21%;
+}
+
 [data-layout="mobile"] .finance-etf-table th:nth-child(1),
 [data-layout="mobile"] .finance-etf-table td:nth-child(1) {
   width: 46%;
@@ -1878,7 +2008,8 @@
 
 /* 表格自身不再是卡片：外层 section 已是白卡，再套一层会出现双层内边距 */
 [data-layout="mobile"] .finance-dy-section .finance-table-wrapper,
-[data-layout="mobile"] .finance-etf-section .finance-table-wrapper {
+[data-layout="mobile"] .finance-etf-section .finance-table-wrapper,
+[data-layout="mobile"] .finance-ht-section .finance-table-wrapper {
   overflow: visible;
 }
 
@@ -1888,7 +2019,8 @@
 }
 
 [data-layout="mobile"] .finance-dy-section .finance-empty,
-[data-layout="mobile"] .finance-etf-section .finance-empty {
+[data-layout="mobile"] .finance-etf-section .finance-empty,
+[data-layout="mobile"] .finance-ht-section .finance-empty {
   padding: 20px 8px;
 }
 
@@ -1929,6 +2061,13 @@
 
 .finance-mobile-table td.finance-dy-yield .finance-dy-yield-high {
   color: var(--fd-up);
+}
+
+/* 持仓跟踪的收益率列与 TTM 股息率同级：数字放大、回到正文色 */
+[data-layout="mobile"] .finance-mobile-table td.finance-ht-return {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-normal);
 }
 
 /* 末行去底边：移动端 td 的 hairline 规则特异性更高，需要在这里压一次 */
@@ -2108,7 +2247,7 @@
   border-left: 1px solid var(--background-modifier-border);
 }
 
-/* —— 市场信号条：标题行 / 距年线大数值 + 区间 chip / 数据脚注 —— */
+/* —— 市场信号条：距年线大数值 + 区间 chip / 数据脚注（标题行走 CardHeader）—— */
 .finance-signal-compact {
   display: flex;
   flex-direction: column;
@@ -2116,70 +2255,13 @@
   min-width: 0;
 }
 
-.finance-signal-head,
 .finance-signal-foot {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.finance-signal-foot {
   gap: 12px;
+  min-width: 0;
   font-size: 10px;
   color: var(--text-muted);
-}
-
-.finance-signal-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fd-title-icon-gap);
-  min-width: 0;
-}
-
-.finance-signal-title .finance-icon svg {
-  width: 14px;
-  height: 14px;
-  color: var(--text-muted);
-}
-
-.finance-signal-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-normal);
-  white-space: nowrap;
-}
-
-.finance-signal-chip {
-  font-size: var(--fd-chip-font);
-  line-height: 1.7;
-  color: var(--text-muted);
-  background: var(--fd-track);
-  border: none;
-  border-radius: 5px;
-  padding: 0 5px;
-  white-space: nowrap;
-}
-
-/* 盘中实时：小圆点 + 胶囊，与「年线信号」chip 同高，红点提示这是快照价 */
-.finance-signal-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--fd-chip-font);
-  line-height: 1.7;
-  color: var(--text-muted);
-  background: var(--fd-track);
-  border-radius: 5px;
-  padding: 0 5px;
-  white-space: nowrap;
-}
-
-.finance-signal-live-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--fd-up);
 }
 
 /* 收盘旁边的当日涨跌幅：只在实时价时出现 */
@@ -2340,7 +2422,7 @@
   .finance-actions,
   .finance-filter-bar,
   .finance-btn-small,
-  .finance-refresh-btn {
+  .finance-card-btn {
     display: none !important;
   }
 
@@ -2363,17 +2445,8 @@
    —— 内容区零内边距：左右 padding 全部为 0，纵向只用 --fd-space-2 / --fd-title-content-gap。
    ════════════════════════════════════════════════════════════ */
 
-/* — 工作台卡片 — */
-.finance-acc-head {
-  justify-content: space-between;
-}
-
-.finance-acc-head > span:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fd-title-icon-gap);
-  min-width: 0;
-}
+/* — 工作台卡片 —
+   标题行统一走 CardHeader（见「卡片头部」一节），这里只留卡片内部的网格。 */
 
 .finance-acc-head-actions {
   display: inline-flex;
@@ -2976,6 +3049,10 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--fd-space-2) var(--fd-space-3);
+  /* 字段高度各自独立：某个字段带 hint 时会把整行撑高，
+     而 .finance-form-surface 的控件是 flex:1，会被行高吸收成更高的框，
+     结果同一行三个输入框高矮不一。start 让每个字段按自身内容定高。 */
+  align-items: start;
 }
 
 .finance-acc-budget {
@@ -3188,7 +3265,6 @@
    和 `padding: 4px 16px`、`width: 100%`。卡片里的计划行因此多出一条灰底并整体缩进 16px。
    这里用容器前缀把特异性抬到 (0,2,x)，并把 hover 一并重声明（否则 hover 也输给基础态）。 */
 .finance-acc-card .finance-acc-compact-row,
-.finance-acc-card .finance-acc-head-actions button,
 .finance-acc-module .finance-acc-back,
 .finance-acc-module .finance-btn-small {
   background-color: transparent;
@@ -3208,14 +3284,6 @@
   background-color: transparent;
 }
 
-.finance-acc-card .finance-acc-head-actions button {
-  width: var(--fd-control-size);
-  height: var(--fd-control-size);
-  padding: 0;
-  border-radius: var(--fd-radius-sm);
-}
-
-.finance-acc-card .finance-acc-head-actions button:hover,
 .finance-acc-module .finance-acc-back:hover,
 .finance-acc-module .finance-btn-small:hover {
   background-color: var(--background-modifier-hover);

@@ -2,7 +2,7 @@ import { formatCents, formatPrice } from "../../../accumulation/money";
 import { resolveFxRate, sumPlansInCny, toListRow } from "../../../accumulation/calc";
 import type { AccCurrency, PlanListRow } from "../../../accumulation/types";
 import { t } from "../../../i18n";
-import { Icon } from "../../icon";
+import { CardChip, CardHeader, CardIconButton } from "../card-header";
 import { useAccumulationData } from "../../use-accumulation-data";
 import type { AccumulationStore } from "../../../accumulation/store";
 import type { FxHolding } from "../../../accumulation/calc";
@@ -48,26 +48,25 @@ export function AccumulationCard({
 
   return (
     <div className="finance-section finance-acc-card">
-      <h2 className="finance-acc-head">
-        <span>
-          <Icon name="layers" />
-          {t("acc.title")}
-          <span className="finance-count-chip">{rows.length}</span>
-        </span>
-        <span className="finance-acc-head-actions">
-          <button
-            className="finance-refresh-btn"
-            onClick={onCreate}
-            title={t("acc.btn.new")}
-            aria-label={t("acc.btn.new")}
-          >
-            <Icon name="plus" />
-          </button>
-          <button className="finance-btn-small" onClick={onOpenAll} title={t("acc.btn.all")}>
-            <Icon name="list" />
-          </button>
-        </span>
-      </h2>
+      <CardHeader
+        icon="layers"
+        title={t("acc.title")}
+        chips={<CardChip>{rows.length}</CardChip>}
+        actions={
+          <>
+            <CardIconButton
+              icon="plus"
+              label={t("acc.btn.new")}
+              onClick={onCreate}
+            />
+            <CardIconButton
+              icon="list"
+              label={t("acc.btn.all")}
+              onClick={onOpenAll}
+            />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
         <p className="finance-empty">{t("acc.empty")}</p>

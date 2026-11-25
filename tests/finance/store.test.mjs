@@ -216,3 +216,35 @@ test("deleteSnapshot and deleteCashFlowByMonth target the record's year", async 
   assert.equal(store.getCashFlowByMonth("2026-01").length, 0);
   assert.doesNotMatch(files.get("Finance/2026.md"), /2026-01-10/);
 });
+
+test("quote refresh preserves the holding cost price", async () => {
+  const { store, files } = await createStore();
+  const holding = {
+    id: "h-cost",
+    name: "招商银行",
+    amount: 0,
+    symbol: "600036",
+    shares: 100,
+    currency: "CNY",
+    fxRate: 1,
+    costPrice: 35.5,
+  };
+
+  await store.addHolding(holding);
+  await store.updateHoldingQuotes([
+    {
+      id: holding.id,
+      name: "招商银行",
+      price: 42.8,
+      changePercent: 1.2,
+      currency: "CNY",
+      fxRate: 1,
+    },
+  ]);
+
+  const saved = store.getHoldings()[0];
+  assert.equal(saved.costPrice, 35.5);
+  assert.equal(saved.price, 42.8);
+  assert.match(files.get("Finance/Misc.md"), /\| CostPrice \| UpdatedAt \|/);
+  assert.match(files.get("Finance/Misc.md"), /\| 35\.5 \|/);
+});

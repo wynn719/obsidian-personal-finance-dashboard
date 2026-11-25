@@ -106,6 +106,12 @@
      实测 border-box 下 select 的 min-height 即最终高度，故按钮照此对齐。 */
   --fd-control-size: 26px;
 
+  /* 移动端悬浮操作按钮（FAB）：尺寸与离底距离（叠加 safe-area）。
+     bottom 取 72px，避开 Obsidian 底部悬浮操作栏（约 44–56px）后再留 16px 呼吸；
+     真机被遮挡时只改这一处。 */
+  --fd-fab-size: 56px;
+  --fd-fab-bottom: 72px;
+
   /* 动效 */
   --fd-transition-fast: 120ms ease-out;
   --fd-transition-normal: 180ms ease-out;
@@ -450,6 +456,201 @@
 
 .negative {
   color: var(--fd-negative) !important;
+}
+
+/* ════════════════════════════════════════════════════════════
+   3.5 移动端悬浮操作按钮（FAB / speed dial）
+
+   仅 mobile 的「主页」「资产配置」渲染（JS 条件挂载）。固定右下角，
+   点开向上展开带文字的操作胶囊；scrim 隔离背景，避免误触页面内容。
+
+   注意：Obsidian 的 `button:not(.clickable-icon)` 特异性是 (0,1,1)，
+   会强塞 width:100% / padding / 灰底 / input-shadow。这里统一用
+   `.finance-dashboard .xxx`（0,2,0）压过它，并把 hover 一并重声明。
+   ════════════════════════════════════════════════════════════ */
+.finance-dashboard .finance-fab-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 23, 42, 0.36);
+  touch-action: none;
+  overscroll-behavior: contain;
+  animation: finance-fab-fade-in 160ms ease-out both;
+}
+
+.theme-dark .finance-dashboard .finance-fab-scrim {
+  background: rgba(0, 0, 0, 0.56);
+}
+
+.finance-dashboard .finance-fab {
+  position: fixed;
+  right: calc(var(--fd-space-4) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--fd-fab-bottom) + env(safe-area-inset-bottom, 0px));
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--fd-fab-size);
+  min-width: var(--fd-fab-size);
+  height: var(--fd-fab-size);
+  min-height: var(--fd-fab-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--fd-accent);
+  color: var(--fd-accent-contrast);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--fd-transition-fast),
+    box-shadow var(--fd-transition-fast);
+}
+
+.finance-dashboard .finance-fab:hover,
+.finance-dashboard .finance-fab:active {
+  background: var(--fd-accent-strong);
+}
+
+.finance-dashboard .finance-fab:focus-visible {
+  outline: 2px solid var(--fd-accent);
+  outline-offset: 4px;
+}
+
+.finance-dashboard .finance-fab .finance-icon {
+  display: inline-flex;
+  line-height: 0;
+  transition: transform var(--fd-transition-normal);
+}
+
+.finance-dashboard .finance-fab .finance-icon svg {
+  width: 24px;
+  height: 24px;
+  color: currentColor;
+}
+
+/* plus 旋转 45° 即 X：省掉第二个图标，打开态一眼可辨 */
+.finance-dashboard .finance-fab.is-open .finance-icon {
+  transform: rotate(45deg);
+}
+
+.theme-dark .finance-dashboard .finance-fab {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.finance-dashboard .finance-fab-menu {
+  position: fixed;
+  right: calc(var(--fd-space-4) + env(safe-area-inset-right, 0px));
+  bottom: calc(
+    var(--fd-fab-bottom) + var(--fd-fab-size) + 12px +
+      env(safe-area-inset-bottom, 0px)
+  );
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: calc(100vw - var(--fd-space-8) - env(safe-area-inset-right, 0px));
+  /* 容器只负责定位；空白区域让点击穿透到 scrim，避免挡住“点外部关闭” */
+  pointer-events: none;
+}
+
+.finance-dashboard .finance-fab-item {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 22px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--fd-shadow-sm), 0 6px 16px rgba(15, 23, 42, 0.16);
+  font-family: var(--fd-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: finance-fab-item-in 160ms ease-out both;
+  transform-origin: bottom right;
+}
+
+.finance-dashboard .finance-fab-item:hover,
+.finance-dashboard .finance-fab-item:active {
+  background: var(--background-modifier-hover);
+}
+
+.finance-dashboard .finance-fab-item:focus-visible {
+  outline: 2px solid var(--fd-accent);
+  outline-offset: 2px;
+}
+
+.finance-dashboard .finance-fab-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--fd-accent-bg);
+  color: var(--fd-accent);
+}
+
+.finance-dashboard .finance-fab-item-icon .finance-icon {
+  display: inline-flex;
+  line-height: 0;
+}
+
+.finance-dashboard .finance-fab-item-icon svg {
+  width: 16px;
+  height: 16px;
+  color: currentColor;
+}
+
+.finance-dashboard .finance-fab-item.is-active .finance-fab-item-icon {
+  background: var(--fd-accent);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-dashboard .finance-fab-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-dark .finance-dashboard .finance-fab-item {
+  box-shadow: var(--fd-shadow-sm), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+@keyframes finance-fab-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes finance-fab-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -2389,6 +2590,15 @@
   .finance-filter-btn:active {
     background: var(--interactive-hover);
   }
+
+  /* FAB 在触屏上不保留 hover 残影 */
+  .finance-dashboard .finance-fab:hover {
+    background: var(--fd-accent);
+  }
+
+  .finance-dashboard .finance-fab-item:hover {
+    background: var(--background-primary);
+  }
 }
 
 /* 删除按钮在可 hover 设备上的语义反馈 */
@@ -2397,6 +2607,31 @@
   .finance-btn-small[aria-label*="删除"]:hover {
     color: var(--fd-negative);
     background: var(--fd-negative-bg);
+  }
+}
+
+/* 矮屏（手机横屏 / 小屏）：5 项菜单可能放不下，改为菜单内部滚动。
+   4px 内边距 + 负 right 偏移：既给焦点环 / 阴影留空间，又让胶囊仍与 FAB 右对齐。
+   100% 相对 fixed 的包含块（移动端即叶子）计算，分栏时也不会超出本 pane。 */
+@media (max-height: 560px) {
+  .finance-dashboard .finance-fab-menu {
+    right: calc(
+      var(--fd-space-4) + env(safe-area-inset-right, 0px) - 4px
+    );
+    box-sizing: border-box;
+    padding: 4px;
+    max-height: calc(
+      100vh - var(--fd-fab-bottom) - var(--fd-fab-size) - 12px -
+        var(--fd-space-2) - env(safe-area-inset-bottom, 0px)
+    );
+    /* 有叶子包含块时用 100%（排除 Obsidian 顶部栏），不支持则退回上面的 100vh */
+    max-height: calc(
+      100% - var(--fd-fab-bottom) - var(--fd-fab-size) - 12px -
+        var(--fd-space-2) - env(safe-area-inset-bottom, 0px)
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
   }
 }
 
@@ -2415,6 +2650,14 @@
   .finance-btn-spinning svg {
     animation: none;
   }
+
+  /* 悬浮操作按钮：直接呈现，不做任何入场 / 旋转 */
+  .finance-fab,
+  .finance-fab *,
+  .finance-fab-scrim {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* 打印 */
@@ -2422,7 +2665,10 @@
   .finance-actions,
   .finance-filter-bar,
   .finance-btn-small,
-  .finance-card-btn {
+  .finance-card-btn,
+  .finance-fab,
+  .finance-fab-menu,
+  .finance-fab-scrim {
     display: none !important;
   }
 

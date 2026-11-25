@@ -17,6 +17,7 @@ import { useQuoteRefresh } from "./hooks/use-quote-refresh";
 import { LayoutProvider, useLayout } from "./responsive";
 import { Masonry } from "./masonry";
 import { Header, HomeHeader } from "./components/header";
+import { MobileActionFab } from "./components/action-fab";
 import { SideNav } from "./components/side-nav";
 import { Tabs } from "./components/tabs";
 import {
@@ -44,7 +45,7 @@ import { t } from "../i18n";
 import { autoRefreshAll } from "../market-refresh";
 import { defaultDateInRange } from "../period";
 import { getCurrentDate } from "../utils";
-import type { FinanceAppProps } from "./types";
+import type { DashboardAction, FinanceAppProps } from "./types";
 
 function ChartContainer({
   icon,
@@ -236,6 +237,81 @@ function FinanceAppContent({
   );
   const defaultPeriodDate = defaultDateInRange(range, getCurrentDate());
 
+  // 页头 / FAB 共用同一份动作定义：桌面按现有顺序，移动端 FAB 把遮罩排到最后。
+  // 回调与默认值全部沿用改造前的逻辑，只换入口形态。
+  const maskAction: DashboardAction = {
+    key: "mask",
+    icon: maskNumbers ? "eye-off" : "eye",
+    label: maskNumbers
+      ? t("dashboard.btn.showNumbers")
+      : t("dashboard.btn.hideNumbers"),
+    onSelect: () => setMaskNumbers((value) => !value),
+    active: maskNumbers,
+    toggle: true,
+    utility: true,
+  };
+
+  const homeActions: DashboardAction[] = [
+    maskAction,
+    {
+      key: "snapshot",
+      icon: "bar-chart-3",
+      label: t("dashboard.btn.addSnapshot"),
+      onSelect: () =>
+        requestForm({ kind: "snapshot", defaultMonth: homeDefaultMonth }),
+    },
+    {
+      key: "holdings",
+      icon: "pie-chart",
+      label: t("dashboard.btn.editHoldings"),
+      onSelect: () => requestForm({ kind: "holdings" }),
+    },
+    {
+      key: "refresh",
+      icon: "refresh-cw",
+      label: t("dashboard.btn.refresh"),
+      onSelect: () => onRefreshData?.(),
+    },
+  ];
+
+  const assetActions: DashboardAction[] = [
+    maskAction,
+    {
+      key: "snapshot",
+      icon: "bar-chart-3",
+      label: t("dashboard.btn.addSnapshot"),
+      onSelect: () =>
+        requestForm({ kind: "snapshot", defaultMonth: range.end }),
+    },
+    {
+      key: "cashflow",
+      icon: "banknote",
+      label: t("dashboard.btn.addCashFlow"),
+      onSelect: () =>
+        requestForm({
+          kind: "cashflow",
+          defaultType: "income",
+          defaultDate: defaultPeriodDate,
+        }),
+    },
+    {
+      key: "dividend",
+      icon: "target",
+      label: t("dashboard.btn.addDividend"),
+      onSelect: () =>
+        requestForm({
+          kind: "dividend",
+          defaultDate: defaultPeriodDate,
+        }),
+    },
+    {
+      key: "refresh",
+      icon: "refresh-cw",
+      label: t("dashboard.btn.refresh"),
+      onSelect: () => onRefreshData?.(),
+    },
+  ];
+
   // 持仓数据（非年度，Misc.md）；Treemap 占比统一按人民币口径换算
   const holdings = store.getHoldings();
   const holdingsTotal = store.getTotalHoldingsAmount("CNY");
@@ -336,18 +412,7 @@ function FinanceAppContent({
         {tab === "home" ? (
           <div className="finance-tab-panel">
             <div className="finance-home-panel">
-              <HomeHeader
-                maskNumbers={maskNumbers}
-                onToggleMask={() => setMaskNumbers((m) => !m)}
-                onAddSnapshot={() =>
-                  requestForm({
-                    kind: "snapshot",
-                    defaultMonth: homeDefaultMonth,
-                  })
-                }
-                onEditHoldings={() => requestForm({ kind: "holdings" })}
-                onRefresh={() => onRefreshData?.()}
-              />
+              <HomeHeader actions={homeActions} />
               <Masonry maxCols={3}>
                 <TotalAssetsCard
                   metrics={homeMetrics}
@@ -465,34 +530,13 @@ function FinanceAppContent({
 
         {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以
             0 宽初始化，切回来未必能自动 resize，重建更稳妥。
-            周期选择器与数据操作按钮都属于这一页，一并放在面板内。 */}
+            周期选择器留在面板内；操作按钮桌面在页头，移动端收进右下角 FAB。 */}
         {tab === "assets" ? (
           <div className="finance-tab-panel">
             <Header
               period={period}
               asOfMonth={asOfMonth}
-              maskNumbers={maskNumbers}
-              onToggleMask={() => setMaskNumbers((m) => !m)}
-              onAddSnapshot={() =>
-                requestForm({
-                  kind: "snapshot",
-                  defaultMonth: range.end,
-                })
-              }
-              onAddCashFlow={() =>
-                requestForm({
-                  kind: "cashflow",
-                  defaultType: "income",
-                  defaultDate: defaultPeriodDate,
-                })
-              }
-              onAddDividend={() =>
-                requestForm({
-                  kind: "dividend",
-                  defaultDate: defaultPeriodDate,
-                })
-              }
-              onRefresh={() => onRefreshData?.()}
+              actions={assetActions}
             />
 
             {/* 桌面瀑布流：周期指标带占两栏，其余卡片按高度自动分配列；
@@ -539,6 +583,16 @@ function FinanceAppContent({
           </div>
         ) : null}
       </div>
+
+      {/* 移动端：主页 / 资产配置的页头操作收进右下角 FAB。
+          桌面 / 紧凑布局仍走页头图标按钮；工作台不提供这组全局操作。
+          key={tab} 保证切 tab 时收起菜单并重置焦点。 */}
+      {layout === "mobile" && (tab === "home" || tab === "assets") ? (
+        <MobileActionFab
+          key={tab}
+          actions={tab === "home" ? homeActions : assetActions}
+        />
+      ) : null}
     </div>
   );
 }

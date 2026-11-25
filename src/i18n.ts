@@ -8,7 +8,13 @@ interface TranslationStrings {
   "dashboard.btn.addDividend": string;
   "dashboard.btn.editHoldings": string;
   "dashboard.btn.refresh": string;
-  "dashboard.btn.maskNumbers": string;
+  "dashboard.btn.hideNumbers": string;
+  "dashboard.btn.showNumbers": string;
+
+  // Mobile floating action button
+  "fab.label": string;
+  "fab.open": string;
+  "fab.close": string;
 
   // Page tabs
   "tab.home": string;
@@ -546,7 +552,13 @@ const en: TranslationStrings = {
   "dashboard.btn.addDividend": "Add Dividend",
   "dashboard.btn.editHoldings": "Edit Holdings",
   "dashboard.btn.refresh": "Refresh",
-  "dashboard.btn.maskNumbers": "Mask",
+  "dashboard.btn.hideNumbers": "Hide amounts",
+  "dashboard.btn.showNumbers": "Show amounts",
+
+  // Mobile floating action button
+  "fab.label": "Quick actions",
+  "fab.open": "Open quick actions",
+  "fab.close": "Close quick actions",
 
   // Page tabs
   "tab.home": "Home",
@@ -1105,7 +1117,13 @@ const zh: TranslationStrings = {
   "dashboard.btn.addDividend": "添加股息记录",
   "dashboard.btn.editHoldings": "编辑股票持仓",
   "dashboard.btn.refresh": "刷新",
-  "dashboard.btn.maskNumbers": "隐藏金额",
+  "dashboard.btn.hideNumbers": "隐藏金额",
+  "dashboard.btn.showNumbers": "显示金额",
+
+  // Mobile floating action button
+  "fab.label": "快捷操作",
+  "fab.open": "打开快捷操作",
+  "fab.close": "关闭快捷操作",
 
   // Page tabs
   "tab.home": "主页",

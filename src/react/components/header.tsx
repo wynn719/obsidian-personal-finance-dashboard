@@ -1,8 +1,13 @@
 import { t } from "../../i18n";
 import { Icon } from "../icon";
+import { useLayout } from "../responsive";
 import type { PeriodMode } from "../../period";
 import type { DashboardPeriodController } from "../hooks/use-dashboard-period";
-import type { HeaderProps, HomeHeaderProps } from "../types";
+import type {
+  DashboardAction,
+  HeaderProps,
+  HomeHeaderProps,
+} from "../types";
 
 function PeriodSelect({
   value,
@@ -121,92 +126,43 @@ function PeriodFilter({ period }: { period: DashboardPeriodController }) {
   );
 }
 
-function MaskToggleButton({
-  maskNumbers,
-  onToggleMask,
-}: {
-  maskNumbers: boolean;
-  onToggleMask: () => void;
-}) {
+/**
+ * 桌面页头操作簇：纯图标按钮（文字由 CSS 隐藏，a11y 靠 aria-label）。
+ * 与移动端 FAB 共用同一份 DashboardAction 定义，避免两处顺序 / 文案漂移。
+ */
+function HeaderActions({ actions }: { actions: DashboardAction[] }) {
   return (
-    <button
-      className={`finance-btn${maskNumbers ? " finance-btn-active" : ""}`}
-      onClick={onToggleMask}
-      aria-label={maskNumbers ? "显示金额" : "隐藏金额"}
-      title={maskNumbers ? "显示金额" : "隐藏金额"}
-    >
-      <Icon name={maskNumbers ? "eye-off" : "eye"} />
-      <span className="finance-btn-label">
-        {t("dashboard.btn.maskNumbers")}
-      </span>
-    </button>
+    <div className="finance-actions">
+      {actions.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          className={`finance-btn${
+            action.active ? " finance-btn-active" : ""
+          }`}
+          aria-label={action.label}
+          aria-pressed={action.toggle ? Boolean(action.active) : undefined}
+          title={action.label}
+          onClick={action.onSelect}
+        >
+          <Icon name={action.icon} />
+          <span className="finance-btn-label">{action.label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
-function ActionButton({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: string;
-  label: string;
-  onClick: () => void;
-}) {
-  // 纯图标按钮（全端一致）：文字由 CSS 在 .finance-header 内隐藏，a11y 靠 aria-label
-  return (
-    <button
-      className="finance-btn"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-    >
-      <Icon name={icon} />
-      <span className="finance-btn-label">{label}</span>
-    </button>
-  );
-}
+export function Header({ period, asOfMonth, actions }: HeaderProps) {
+  const { layout } = useLayout();
 
-export function Header({
-  period,
-  asOfMonth,
-  maskNumbers,
-  onToggleMask,
-  onAddSnapshot,
-  onAddCashFlow,
-  onAddDividend,
-  onRefresh,
-}: HeaderProps) {
   return (
     <div className="finance-header">
       {/* 大屏：模式条 + 情境选择器 + 操作按钮在同一行水平居中 */}
       <div className="finance-header-row">
         <PeriodFilter period={period} />
-        <div className="finance-actions">
-          <MaskToggleButton
-            maskNumbers={maskNumbers}
-            onToggleMask={onToggleMask}
-          />
-          <ActionButton
-            icon="bar-chart-3"
-            label={t("dashboard.btn.addSnapshot")}
-            onClick={onAddSnapshot}
-          />
-          <ActionButton
-            icon="banknote"
-            label={t("dashboard.btn.addCashFlow")}
-            onClick={onAddCashFlow}
-          />
-          <ActionButton
-            icon="target"
-            label={t("dashboard.btn.addDividend")}
-            onClick={onAddDividend}
-          />
-          <ActionButton
-            icon="refresh-cw"
-            label={t("dashboard.btn.refresh")}
-            onClick={onRefresh}
-          />
-        </div>
+        {/* 移动端：操作按钮收进右下角 FAB，页头只留周期上下文 */}
+        {layout === "mobile" ? null : <HeaderActions actions={actions} />}
       </div>
       <div className="finance-period-caption">
         <Icon name="calendar" />
@@ -233,37 +189,15 @@ export function Header({
 
 
 /** 主页：不受统计周期影响的时点数据 + 当前持仓，只需要全局操作 */
-export function HomeHeader({
-  maskNumbers,
-  onToggleMask,
-  onAddSnapshot,
-  onEditHoldings,
-  onRefresh,
-}: HomeHeaderProps) {
+export function HomeHeader({ actions }: HomeHeaderProps) {
+  const { layout } = useLayout();
+  // 移动端没有页头：sticky tab 下方直接是卡片，操作入口统一走 FAB
+  if (layout === "mobile") return null;
+
   return (
     <div className="finance-header finance-home-header">
       <div className="finance-header-row finance-home-header-row">
-        <div className="finance-actions">
-          <MaskToggleButton
-            maskNumbers={maskNumbers}
-            onToggleMask={onToggleMask}
-          />
-          <ActionButton
-            icon="bar-chart-3"
-            label={t("dashboard.btn.addSnapshot")}
-            onClick={onAddSnapshot}
-          />
-          <ActionButton
-            icon="pie-chart"
-            label={t("dashboard.btn.editHoldings")}
-            onClick={onEditHoldings}
-          />
-          <ActionButton
-            icon="refresh-cw"
-            label={t("dashboard.btn.refresh")}
-            onClick={onRefresh}
-          />
-        </div>
+        <HeaderActions actions={actions} />
       </div>
     </div>
   );

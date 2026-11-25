@@ -40,26 +40,42 @@ export interface FinanceAppProps {
 }
 
 // ===== Header =====
+/**
+ * 页头 / FAB 共用的一份操作定义。
+ * 桌面页头按数组顺序渲染图标按钮；移动端 FAB 会把它渲染成带文字的快捷操作，
+ * 并把 `utility`（金额遮罩）稳定排到菜单末尾。顺序只在这里维护，避免两处漂移。
+ */
+export interface DashboardAction {
+  key: string;
+  /** Obsidian 图标名 */
+  icon: string;
+  /** 同时作为可见文案、title 与 aria-label */
+  label: string;
+  onSelect: () => void;
+  /** 当前是否处于开启态（金额遮罩） */
+  active?: boolean;
+  /** 开关型动作：桌面 aria-pressed，FAB 用 menuitemcheckbox */
+  toggle?: boolean;
+  /** 工具型动作：FAB 菜单里排到最后（如隐藏/显示金额） */
+  utility?: boolean;
+}
+
 export interface HeaderProps {
   /** Page-level statistics period controlling the whole assets tab */
   period: DashboardPeriodController;
   /** Snapshot month used by point-in-time modules; null when none exists */
   asOfMonth: string | null;
-  maskNumbers: boolean;
-  onToggleMask: () => void;
-  onAddSnapshot: () => void;
-  onAddCashFlow: () => void;
-  onAddDividend: () => void;
-  onRefresh: () => void;
+  actions: DashboardAction[];
 }
 
 /** 主页（当前持仓等不受周期影响的模块）顶部操作栏 */
 export interface HomeHeaderProps {
-  maskNumbers: boolean;
-  onToggleMask: () => void;
-  onAddSnapshot: () => void;
-  onEditHoldings: () => void;
-  onRefresh: () => void;
+  actions: DashboardAction[];
+}
+
+/** 移动端右下角悬浮操作按钮（点开展开快捷操作） */
+export interface MobileActionFabProps {
+  actions: DashboardAction[];
 }
 
 // ===== MetricCards =====

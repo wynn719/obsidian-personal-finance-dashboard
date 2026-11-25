@@ -62,6 +62,7 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 - **买入区 = 绿**（`--fd-down`）；高股息线 5% 以上才标红
 - UI 主体近黑单色，红绿琥珀只给数据。A 股 token `--fd-up #D0372B` / `--fd-down #0E8A5F` / `--fd-link #0066CC` 与账本语义 `--fd-positive/negative`（绿正红负）**两套并存未统一**
 - `--fd-track` / `--fd-bar`（:root 实色 + .theme-dark 半透明白）用于 tab 条与胶囊
+- **分段控件选中块用 `--fd-segment-active-bg`**：浅色 = `--background-primary`（白），深色 = `rgba(255,255,255,0.12)`。深色**不能**直接用 `--background-primary`——它比 `--fd-track` 更暗，选中块会像按下去的凹槽
 
 ## 网络请求层（2026-11-03 曾改造，**已回滚，不要重加**）
 - **所有远程请求用 `requestUrl`**。试过 `http-client.ts` 双通道（失败降级 Node `https`）→ **iOS 直接崩，已回滚**

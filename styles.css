@@ -99,6 +99,10 @@
      主题间差异太大，白卡上常常看不出「轨道」这一层 */
   --fd-track: #e8eaee;
   --fd-bar: #dde1e7;
+  /* 分段控件「选中块」表面色。浅色 = 白卡；深色不能用 --background-primary——
+     它在暗色主题里比轨道更暗，选中块会像被按下去的凹槽（见 .theme-dark 覆盖）。 */
+  --fd-segment-active-bg: var(--background-primary);
+  --fd-segment-active-shadow: var(--fd-shadow-sm);
 
   /* 间距（8px 基） */
   --fd-space-1: 4px;
@@ -180,6 +184,9 @@
   --fd-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   --fd-track: rgba(255, 255, 255, 0.07);
   --fd-bar: rgba(255, 255, 255, 0.16);
+  /* 深色选中块必须比轨道更亮：半透明白压在任何主题底色上都成立 */
+  --fd-segment-active-bg: rgba(255, 255, 255, 0.12);
+  --fd-segment-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -869,9 +876,9 @@
 }
 
 .finance-card-head .finance-card-segment button.finance-card-segment-active {
-  background: var(--background-primary);
+  background: var(--fd-segment-active-bg);
   color: var(--text-normal);
-  box-shadow: var(--fd-shadow-sm);
+  box-shadow: var(--fd-segment-active-shadow);
 }
 
 /* 标题旁的次要说明（截至月份 / 当前持仓），不抢标题层级 */

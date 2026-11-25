@@ -51,12 +51,6 @@ export default class FinanceDashboardPlugin extends Plugin {
         this.accumulationStore,
       );
 
-      view.onRefreshData = async () => {
-        await this.dataStore.reload();
-        await this.dataStore.reloadMisc();
-        await this.accumulationStore.reload();
-      };
-
       return view;
     });
 

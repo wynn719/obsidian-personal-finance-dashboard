@@ -88,7 +88,6 @@ function FinanceAppContent({
   calculator,
   settings,
   onFormHandlerReady,
-  onRefreshData,
   accumulationStore,
 }: FinanceAppProps) {
   const { layout } = useLayout();
@@ -278,12 +277,6 @@ function FinanceAppContent({
       label: t("dashboard.btn.editHoldings"),
       onSelect: () => requestForm({ kind: "holdings" }),
     },
-    {
-      key: "refresh",
-      icon: "refresh-cw",
-      label: t("dashboard.btn.refresh"),
-      onSelect: () => onRefreshData?.(),
-    },
   ];
 
   const assetActions: DashboardAction[] = [
@@ -315,12 +308,6 @@ function FinanceAppContent({
           kind: "dividend",
           defaultDate: defaultPeriodDate,
         }),
-    },
-    {
-      key: "refresh",
-      icon: "refresh-cw",
-      label: t("dashboard.btn.refresh"),
-      onSelect: () => onRefreshData?.(),
     },
   ];
 

@@ -76,7 +76,7 @@ Every action is also available from the Command Palette:
 
 The dashboard is split into three page-level tabs; the active one is remembered across reloads (localStorage). There are only two nav forms: mobile (<768) uses a sticky full-width top tab bar (icon + label, hairline divider, bold active label + short underline) that stays visible while scrolling; compact / full (≥768, including tablet, landscape and split panes) use a flush-left icon rail (blue square active tile) that hugs the view's left, top and bottom edges, with only the right column scrolling. There is no in-between segmented/capsule state.
 
-On mobile (<768) the Home and Allocation headers no longer crowd a row of action icons: the actions move into a bottom-right floating action button (FAB). Tapping it expands a labeled quick-action menu upward (add snapshot / cash flow / dividend, edit holdings, refresh, hide amounts); tap the scrim, press Esc, or tap the FAB again to dismiss. It clears Obsidian's floating toolbar and the iPhone safe area. Desktop and tablet keep the header icon buttons.
+On mobile (<768) the Home and Allocation headers no longer crowd a row of action icons: the actions move into a bottom-right floating action button (FAB). Tapping it expands a labeled quick-action menu upward (add snapshot / cash flow / dividend, edit holdings, hide amounts); tap the scrim, press Esc, or tap the FAB again to dismiss. It clears Obsidian's floating toolbar and the iPhone safe area. Desktop and tablet keep the header icon buttons.
 
 | Tab | Contents |
 |-----|----------|

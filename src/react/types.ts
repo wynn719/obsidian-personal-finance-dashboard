@@ -36,7 +36,6 @@ export interface FinanceAppProps {
   onFormHandlerReady?:
     | ((open: ((spec: FinanceFormSpec) => void) | null) => void)
     | null;
-  onRefreshData: (() => Promise<void>) | null;
   /** 分批建仓（Position Tracker） */
   accumulationStore: AccumulationStore;
 }

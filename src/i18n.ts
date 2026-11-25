@@ -7,7 +7,6 @@ interface TranslationStrings {
   "dashboard.btn.addCashFlow": string;
   "dashboard.btn.addDividend": string;
   "dashboard.btn.editHoldings": string;
-  "dashboard.btn.refresh": string;
   "dashboard.btn.hideNumbers": string;
   "dashboard.btn.showNumbers": string;
 
@@ -604,7 +603,6 @@ const en: TranslationStrings = {
   "dashboard.btn.addCashFlow": "Add Income/Expense",
   "dashboard.btn.addDividend": "Add Dividend",
   "dashboard.btn.editHoldings": "Edit Holdings",
-  "dashboard.btn.refresh": "Refresh",
   "dashboard.btn.hideNumbers": "Hide amounts",
   "dashboard.btn.showNumbers": "Show amounts",
 
@@ -1226,7 +1224,6 @@ const zh: TranslationStrings = {
   "dashboard.btn.addCashFlow": "添加收支记录",
   "dashboard.btn.addDividend": "添加股息记录",
   "dashboard.btn.editHoldings": "编辑股票持仓",
-  "dashboard.btn.refresh": "刷新",
   "dashboard.btn.hideNumbers": "隐藏金额",
   "dashboard.btn.showNumbers": "显示金额",
 

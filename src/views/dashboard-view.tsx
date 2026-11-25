@@ -19,7 +19,6 @@ export class FinanceDashboardView extends ItemView {
 
   private formOpener: ((spec: FinanceFormSpec) => void) | null = null;
   private pendingForm: FinanceFormSpec | null = null;
-  public onRefreshData: (() => Promise<void>) | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -87,7 +86,6 @@ export class FinanceDashboardView extends ItemView {
         calculator={this.calculator}
         settings={this.settings}
         onFormHandlerReady={this.onFormHandlerReady}
-        onRefreshData={this.onRefreshData}
         accumulationStore={this.accumulationStore}
       />,
     );

@@ -11,6 +11,25 @@ import type {
 
 Chart.register(...registerables);
 
+/**
+ * 图表文字画在 canvas 上，不继承 CSS 字体 —— 不做这一步，图例/刻度/提示框会回落成
+ * Chart.js 自带的 Helvetica。这里把 styles.css 里的 --fd-font-sans 灌进 Chart.js
+ * 默认值，保证图表和页面正文同一字形（中文同样回落到 PingFang SC）。
+ */
+function getFontFamily(): string {
+  const fromCss = getComputedStyle(document.documentElement)
+    .getPropertyValue("--fd-font-sans")
+    .trim()
+    // 声明里为了可读性换过行，canvas 的 font 字符串不需要这些空白
+    .replace(/\s+/g, " ");
+  return (
+    fromCss ||
+    '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif'
+  );
+}
+
+Chart.defaults.font.family = getFontFamily();
+
 // 方案 D「Obsidian 融合」：Tailwind 400 档低饱和色 + 统一 0.85 透明度，
 // 与 Obsidian 明/暗主题背景自然融合；白字标签对比度仍充足。
 const CHART_COLORS = [

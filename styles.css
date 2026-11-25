@@ -7,7 +7,9 @@
    - 平面卡片：12 圆角、零描边、单层轻阴影；无渐变、无位移动效
    - 桌面首屏用瀑布流承载（见 13 节 + masonry.tsx），窄屏退化为单列
    - 信息层级靠字号/字重，不用大写字母、装饰线等模板化手法
-   - 数字一律等宽对齐（tabular-nums / monospace），财务本分
+   - 字形钉在系统字体栈（SF Pro Text → PingFang SC → …），见 --fd-font-sans；
+     不跟随主题的 --font-interface，主题换字体时账本字形保持稳定
+   - 数字一律等宽对齐（tabular-nums；正文同族，见 --fd-font-numeric），财务本分
    - 涨跌色遵守 A 股习惯：股票行情红涨绿跌；财务指标绿正红负
    ============================================================ */
 
@@ -15,6 +17,19 @@
    1. Design Tokens（单一事实源，唯一一份）
    ════════════════════════════════════════════════════════════ */
 :root {
+  /* —— 字体族（唯一事实源）——
+     西文优先 macOS 系统 UI 字形（SF Pro Text），中文依次回落 PingFang SC /
+     冬青黑 / 微软雅黑 / Noto Sans SC。刻意与 Obsidian 的 --font-interface 脱钩：
+     主题把接口字体换成衬线体、或换成不带中文字形的拉丁字体时，账本字形不跟着漂。
+     注意：图表 canvas 不继承 CSS 字体，chart.tsx 会用 getComputedStyle 读走这个
+     变量灌给 Chart.js 默认值，改名必须两边同步。 */
+  --fd-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    sans-serif;
+  /* 数字族：与正文同族 + tabular-nums 就足以对齐（见 .finance-number）。
+     单独留一个 token，日后想换真正的等宽数字字体只改这一行。 */
+  --fd-font-numeric: var(--fd-font-sans);
+
   /* 语义色 */
   --fd-positive: #16a34a;
   --fd-positive-bg: rgba(22, 163, 74, 0.08);
@@ -160,13 +175,28 @@
   padding: var(--fd-space-4) var(--fd-space-4) var(--fd-space-10);
   max-width: min(1560px, 100%);
   margin: 0 auto;
-  font-family: var(--font-interface);
+  font-family: var(--fd-font-sans);
+  font-weight: 400;
   line-height: 1.5;
+  /* 系统字体在 macOS 上按灰阶抗锯齿渲染，观感更接近原生 UI、转折更干净。
+     10px 小字若觉得偏细，删掉 -webkit-font-smoothing 这一行即可（会回到默认渲染）。 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color: var(--text-normal);
   /* 灰底画布：卡片已去描边，必须靠「白卡 vs 灰底」的色差 + 阴影来分块。
      原先只有移动端染灰，桌面端会退化成一片纯白、卡片边界消失。 */
   background-color: var(--fd-page-bg);
   min-height: 100%;
+}
+
+/* 控件不继承字体：Obsidian 的 app.css 和各主题会把 button / input / select /
+   textarea 钉在 --font-interface 上。在容器内重声明一次，表单、按钮、下拉框
+   才和正文同族；按钮的图标不受 font-family 影响。 */
+.finance-dashboard button,
+.finance-dashboard input,
+.finance-dashboard select,
+.finance-dashboard textarea {
+  font-family: var(--fd-font-sans);
 }
 
 /* 大屏：周期模式、情境选择器和操作按钮同一行水平居中；区间说明单独一行居中 */
@@ -3224,11 +3254,14 @@
   margin-bottom: 6px;
 }
 
-/* — 正文（投资逻辑 / 复盘） — */
+/* — 正文（投资逻辑 / 复盘）：全项目唯一的成段阅读面 —
+   与表格、表单同一套字形；正文固定 400，靠字号/行高（1.65）拉开阅读节奏，
+   不靠字重——中文在 400 下笔画最完整，加粗反而糊。 */
 .finance-acc-prose {
   margin: 0;
   padding: 0;
-  font-family: inherit;
+  font-family: var(--fd-font-sans);
+  font-weight: 400;
   font-size: var(--fd-table-font);
   line-height: 1.65;
   white-space: pre-wrap;
@@ -3241,7 +3274,8 @@
   min-height: 96px;
   padding: var(--fd-space-2);
   border-radius: var(--fd-radius-sm);
-  font-family: inherit;
+  font-family: var(--fd-font-sans);
+  font-weight: 400;
   font-size: var(--fd-table-font);
   line-height: 1.65;
   resize: vertical;
@@ -3595,4 +3629,24 @@
 
 .finance-acc-form .finance-btn-small:hover {
   background-color: var(--background-modifier-hover);
+}
+
+/* ════════════════════════════════════════════════════════════
+   18. 设置页（Obsidian 设置面板内）
+   ════════════════════════════════════════════════════════════ */
+/* 设置页挂在 Obsidian 的 .vertical-tab-content 里，不在 .finance-dashboard 内，
+   因此字体要单独声明（类名由 settings.ts 的 display() 挂到 containerEl 上）。
+   这里只统一字形，不碰设置项自身的间距与控件外观——那是 Obsidian 的领地。 */
+.finance-settings {
+  font-family: var(--fd-font-sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.finance-settings button,
+.finance-settings input,
+.finance-settings select,
+.finance-settings textarea {
+  font-family: var(--fd-font-sans);
 }

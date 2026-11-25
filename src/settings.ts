@@ -14,6 +14,8 @@ export class FinanceSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    // 设置页在 .finance-dashboard 之外，字体由 styles.css 的 .finance-settings 单独接管
+    containerEl.addClass("finance-settings");
 
     containerEl.createEl("h2", { text: t("settings.title") });
 

@@ -57,6 +57,7 @@ Central persistence manager. Core design:
   - `MarkdownSerializer.serialize(data)` — Writes back to Markdown. Snapshots sorted by month descending, cash flow by date descending, dividends by date ascending
 - **File watching**: Registers `vault.on("modify", ...)` to detect external edits to any `{dataFolder}/{year}.md` file. Uses `isSaving` flag + 500ms delay to avoid self-triggering. Any year change notifies listeners because the period may show a non-current year
 - **Cross-year writes**: create/update/delete resolve the record's owning year, write via `saveYear(year)` (no `currentYear` switch), and save both years when a record moves across a year boundary
+- **Recurring expense rules**: non-yearly, stored in `Misc.md` under `# Recurring Expenses` (one row per rule; no id column, ids regenerate on parse). `src/recurring.ts` expands them at read time — weekly = every 7 days from `startDate`, monthly = same day-of-month clamped to the month length — and `FinanceCalculator` merges the result into expense totals. Nothing is written to the yearly cash-flow tables
 - **Observer pattern**: `listeners[]` array notified via `notifyChange()` — the dashboard view subscribes to re-render on data changes
 
 ### Calculation Layer — `src/calculator.ts`
@@ -75,10 +76,12 @@ Central persistence manager. Core design:
 
 `FinanceApp` (`src/react/dashboard-app.tsx`) owns the page-level tab state (`home` / `workbench` / `assets`) and derives all view data synchronously from `DataStore` / `FinanceCalculator` on every store notification. Only two navigation forms exist: mobile (<768) uses a sticky, full-bleed top tab bar (`Tabs`, icon + label, active label bold + accent underline); compact / full (≥768) use a flush-left icon rail (`SideNav`, blue square active tile) that hugs the view's left/top/bottom edges, with only the right main column scrolling. The old compact segmented/capsule control is gone. Compact / full are app-shell layouts; compact keeps the Obsidian floating action-bar reserve as bottom padding inside the scroll container. Both navs are hidden while a secondary form page is open.
 
+On mobile, the Home/Allocation header action cluster is replaced by a fixed bottom-right FAB (`src/react/components/action-fab.tsx`, `.finance-fab`): tapping it expands a labeled speed dial upward over a scrim, with Esc/scrim/selection dismissal, focus management and `aria-expanded`/`role="menu"` semantics. Desktop and compact keep the icon-only header actions. The FAB is mounted inside the dashboard DOM (not portaled) so it hides with the leaf; Obsidian's `.workspace-leaf` (`position: relative; contain: strict`) makes fixed descendants leaf-relative, so the FAB/scrim stay inside the current pane. Its `bottom` offset is `--fd-fab-bottom` + safe-area, clearing Obsidian's floating toolbar.
+
 Tab contents:
-1. **Home** — header actions (mask / add snapshot / edit holdings / refresh); latest-snapshot total assets + MoM, asset allocation vs target, asset-distribution doughnut, and the live stock holdings treemap. Always uses the latest snapshot, never the Allocation period.
-2. **Workbench** — accumulation tracker + holdings tracker + the three market-signal modules.
-3. **Allocation** — page-level period selector (month / quarter / YTD / last 6 months / custom) with contextual picker and range caption; period income/expense/surplus/dividend strip, dividend summary, Bar+Line monthly cash-flow chart, monthly total-assets line chart, monthly overview table, and cash-flow details. Only range-based modules live here.
+1. **Home** — desktop header actions (mask / add snapshot / edit holdings / refresh; mobile: expandable FAB); latest-snapshot total assets + MoM, asset allocation vs target, asset-distribution doughnut, and the live stock holdings treemap. Always uses the latest snapshot, never the Allocation period.
+2. **Workbench** — MA250 strategy signal and ETF premium monitor first, then the position tracker card, holdings tracker and high-dividend TTM.
+3. **Allocation** — page-level period selector (month / quarter / YTD / last 6 months / custom) with contextual picker and range caption; period income/expense/surplus/dividend strip, dividend summary, Bar+Line monthly cash-flow chart, monthly total-assets line chart, monthly overview table, cash-flow details, and the recurring-expenses card. Only range-based modules live here.
 
 Number masking: `maskNumbers` boolean toggles all financial values to `"***"`.
 
@@ -91,13 +94,17 @@ All create/edit forms are described by one `FinanceFormSpec` union (`form-regist
 
 `FinanceFormSpec` covers snapshots (month categories), cash flow (income/expense categories), dividends (stock-name datalist), holdings (single holding / holdings table), and accumulation plans/trades. The holding form also captures an optional per-share diluted `costPrice` in the native currency (may be ≤ 0), used by the workbench holdings tracker. Forms validate input, call the corresponding store method, and show `Notice` on success.
 
+### Recurring expenses (Allocation tab)
+
+`src/recurring.ts` is a pure module (no `obsidian` import): it expands `RecurringExpense` rules into charge dates (`occurrencesInRange` / `occurrencesInMonth`), totals them, resolves the next charge and derives `active / upcoming / ended`. The form (`src/react/forms/recurring-expense-form.tsx`) writes rules to `Misc.md`; the card (`src/react/components/recurring-expenses.tsx`) lists rules with the period's charge count and total. Rules are virtual — the calculator merges them into `periodExpense`, `getMonthlyOverview` and `getMonthlyCashFlowForRange`, so they never appear as rows in the year files.
+
 ### Holdings tracker (workbench)
 
 `src/holdings-tracker.ts` is a pure module (no `obsidian` import): it maps `StockHolding[]` to card rows, computes `(price − costPrice) / costPrice × 100` for positive costs, handles `costPrice ≤ 0` as a recovered holding (no return, holding P/L instead), sorts accordingly, and groups rows into A-share / HK / US by trading currency. `src/react/components/holding-tracker.tsx` renders the card with `CardHeader` + `DataTable`, reuses `useQuoteRefresh` for manual refresh, and opens the existing holdings manager through `onEditHoldings`. The card is mounted in the workbench masonry after `AccumulationCard`.
 
 ### Models — `src/models.ts`
 
-Core interfaces: `AssetSnapshot` (monthly, flat category list), `CashFlowRecord`, `DividendRecord`, `StockHolding` (including optional diluted `costPrice`), `TargetAllocation`, `FinanceSettings`, `FinanceData`. Default settings use Chinese category presets (货币短债, 中长债, 黄金, 高股息, 港美A).
+Core interfaces: `AssetSnapshot` (monthly, flat category list), `CashFlowRecord`, `DividendRecord`, `StockHolding` (including optional diluted `costPrice`), `RecurringExpense` (weekly/monthly rule), `TargetAllocation`, `FinanceSettings`, `FinanceData`. Default settings use Chinese category presets (货币短债, 中长债, 黄金, 高股息, 港美A).
 
 ### i18n — `src/i18n.ts`
 
@@ -113,7 +120,7 @@ Full English + Chinese translation strings. `t(key, params?)` with `{placeholder
 
 ### Styling — `styles.css`
 
-Design system with CSS custom properties (`--fd-*`). Supports light/dark themes via Obsidian's `--background-*` / `--text-*` variables. Responsive rules are container-driven: `LayoutProvider` writes `data-layout="full|compact|mobile"` (container width ≥1100 / 768–1099 / <768) on the view root, and CSS uses `[data-layout="…"]` selectors — **no width media queries inside the dashboard**. Form pages live inside that provider; on desktop they widen to 760px and center, while mobile keeps full width and touch-sized controls. Includes print styles, reduced-motion support, and touch optimizations.
+Design system with CSS custom properties (`--fd-*`). Supports light/dark themes via Obsidian's `--background-*` / `--text-*` variables. **Typography has a single source of truth**: `--fd-font-sans` in `:root` (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif`) — deliberately not `--font-interface`, so themes can't change the ledger's glyphs. `.finance-dashboard`, form controls inside it, the accumulation prose block, and the settings tab (`.finance-settings`, class added in `settings.ts`) all consume it; numbers use `--fd-font-numeric` + `tabular-nums`. Chart.js draws on canvas (no CSS inheritance), so `src/react/chart.tsx` reads the same token via `getComputedStyle` and sets `Chart.defaults.font.family` — rename the token in both places. Responsive rules are container-driven: `LayoutProvider` writes `data-layout="full|compact|mobile"` (container width ≥1100 / 768–1099 / <768) on the view root, and CSS uses `[data-layout="…"]` selectors — **no width media queries inside the dashboard**. Form pages live inside that provider; on desktop they widen to 760px and center, while mobile keeps full width and touch-sized controls. Includes print styles, reduced-motion support, and touch optimizations.
 
 ## Key Conventions
 

@@ -12,7 +12,7 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 - 派生 `full|compact|mobile` → 根节点 `data-layout`（CSS）+ Context（`useLayout()`，JS 行为）
 - 断点（容器宽）：full ≥1100 / compact 768–1099 / mobile <768
 - CSS **无宽度类 @media**，全用 `[data-layout="x"]`；只留 hover:none / reduced-motion / print
-- 通用表 `components/data-table.tsx`：`DataTable<T>` 列模型驱动，内部自己消费 useLayout
+- 通用表 `components/data-table.tsx`：`DataTable<T>` 列模型驱动，全端同一套表格渲染（移动端不再卡片化/精简列），窄屏由 `.finance-table-wrapper` 横向滚动
 
 ## 大屏瀑布流
 - `.finance-masonry`：`grid-auto-rows:1px; grid-auto-flow:row dense`，`masonry.tsx` 逐项量高写 `gridRowEnd`；gutter 烘进跨度、子项 `margin:0`（手机端才恢复 16）
@@ -37,9 +37,9 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 
 ## 页面 tab：工作台 / 资产配置
 - tab 状态在 `FinanceApp`（localStorage `finance-dashboard:active-tab`，默认 workbench）
-- 工作台 = `.finance-masonry` 内三张信号卡；资产配置 = Header + masonry（hero 跨两栏 → 资产配置 → 股息汇总 → 持仓 Treemap → 三图表）+ 月度总览 + 现金流
+- 工作台 = masonry：红利低波信号 → 美股 ETF 溢价 → 建仓卡 → 持仓跟踪 → 高股息 TTM（2026-11-25 按要求把两个监控卡置顶；顺序=DOM 顺序，改 `dashboard-app.tsx` 即可）；资产配置 = Header + masonry（hero 跨两栏 → 资产配置 → 股息汇总 → 持仓 Treemap → 三图表）+ 月度总览 + 现金流
 - **挂载策略不同**：工作台 panel 常驻仅 CSS 隐藏（切回不丢卡内状态）；资产配置条件渲染（Chart.js 在 display:none 里按 0 宽初始化，切回不自愈）
-- **卡片壳已全局化**：挂在 `.finance-section` 上，不依赖容器。Header（年份 + 全部操作按钮）在资产配置 panel 内
+- **卡片壳已全局化**：挂在 `.finance-section` 上，不依赖容器。Header（年份 + 周期筛选）在资产配置 panel 内；操作按钮桌面在页头，mobile 收进右下角 FAB（见「约定与坑」）
 
 ## 市场信号：三个 service 的硬口径
 - `src/market-refresh.ts` 是四项远程数据的唯一入口（年线 / TTM / ETF / 持仓行情），`FinanceApp` 挂载时 `autoRefreshAll(store)`。四步**串行**（避免并发写 Misc.md 互相覆盖），单项失败只 `console.error`。`AUTO_REFRESH_MIN_INTERVAL = 5min` 去重
@@ -70,6 +70,7 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 
 ## 约定与坑
 - **窄屏底部留白**：`--fd-bottom-reserve: 160px` + `env(safe-area-inset-bottom)`，同时挂 mobile 与 compact（只写 mobile 时 768 以上会撞操作栏）
+- **移动端操作入口 = 右下角 FAB**：`src/react/components/action-fab.tsx`，类名 `.finance-fab`。只挂 mobile 的 home/assets；桌面/compact 仍是页头 `.finance-actions` 图标按钮。FAB 直接放在 `.finance-shell` 内（不 portal，随叶子隐藏）；Obsidian 的 `.workspace-leaf` 是 `position:relative + contain:strict`，fixed 会以叶子为包含块，所以分栏时也只覆盖当前 pane。`bottom: --fd-fab-bottom(72px) + safe-area` 避开 Obsidian 操作栏；菜单是 44px 带文字胶囊 + scrim，Esc/点外部/选择动作关闭。按钮样式必须用 `.finance-dashboard .finance-fab*`（0,2,0）压过 Obsidian 的 `button:not(.clickable-icon)`
 - ⚠️ **Obsidian 的 `button:not(.clickable-icon)` 特异性是 (0,1,1)，压过单个 class (0,1,0)**：它强制 `background-color: var(--interactive-normal)` + `box-shadow: var(--input-shadow)` + `padding: 4px 16px` + `width: 100%`。自定义按钮想透明/自己定宽，必须把特异性抬到 ≥(0,1,1)（加容器前缀或 `button.类名`），hover 还要一并重声明，否则基础态反过来压住 hover。已修：建仓卡计划行、卡片图标按钮、建仓视图与表单按钮；**未修**：`.finance-tab` / `.finance-filter-btn` / `.finance-btn-small` / `.finance-btn`（全局各处的灰底与撑满宽度都来自这里）
 - **自定义 `button` 必须显式给 `height` + `min-height: 0`**：主题设了 `--input-height`，只写 padding 高度不受控。对齐问题还要 `align-items/justify-content: center` + 收紧 line-height
 - **卡片刷新按钮用 `.finance-refresh-btn`**（22×22 全端一档）。**不要用 `.finance-btn-small`** —— 那是表内行操作按钮的类

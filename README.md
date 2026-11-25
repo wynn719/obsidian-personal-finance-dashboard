@@ -16,7 +16,7 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
 - 🎯 **Asset Allocation Tracking** — Compare actual allocations vs target percentages, with deviation warnings (>10% highlighted); current allocation lives on the Home tab, while the Allocation tab aggregates flows by month, quarter, year to date, trailing 6 months, or a custom range
 - 📈 **Interactive Charts** — Doughnut chart for asset distribution + Bar/Line combo chart for monthly cash flow trends (powered by [Chart.js](https://www.chartjs.org/))
 - 📅 **Monthly Overview Table** — Track each month's category amounts, MoM% changes, salary income, and investment returns
-- 💸 **Cash Flow Management** — Record income and expenses with categories, filterable and paginated
+- 💸 **Cash Flow Management** — Record income and expenses with categories, filterable and paginated; recurring expenses (subscriptions / auto-debits) are entered once as a rule and expand weekly or monthly into the expense total
 - 🏦 **Dividend Tracking** — Log dividend income by stock, with autocomplete and yearly summaries
 - 🗂️ **Stock Holdings Treemap** — Home-tab module with a treemap + details table for stock holdings; just enter a stock code (A-share / HK / US) + share count — names auto-fetch, one-click quote refresh computes market value (multi-currency, valued in CNY) and writes it back to the standalone `Misc.md` file
 - 🔎 **Holdings Tracker** — Workbench module grouping holdings into A-share / HK / US tables, with live price and diluted cost; diluted cost is entered in the holding form (optional, native currency, may be negative) and live quotes reuse the existing refresh path
@@ -66,6 +66,7 @@ Every action is also available from the Command Palette:
 | `Open Finance Dashboard` | Open (or focus) the dashboard view |
 | `Add Asset Snapshot` | Record a monthly asset snapshot |
 | `Add Income/Expense` | Log a cash flow record |
+| `Add Recurring Expense` | Add a recurring-expense rule |
 | `Add Dividend` | Record dividend income |
 | `Add Stock Holding` | Add a stock holding |
 | `New Accumulation Plan` | Create a staged position-building plan |
@@ -75,19 +76,21 @@ Every action is also available from the Command Palette:
 
 The dashboard is split into three page-level tabs; the active one is remembered across reloads (localStorage). There are only two nav forms: mobile (<768) uses a sticky full-width top tab bar (icon + label, hairline divider, bold active label + short underline) that stays visible while scrolling; compact / full (≥768, including tablet, landscape and split panes) use a flush-left icon rail (blue square active tile) that hugs the view's left, top and bottom edges, with only the right column scrolling. There is no in-between segmented/capsule state.
 
+On mobile (<768) the Home and Allocation headers no longer crowd a row of action icons: the actions move into a bottom-right floating action button (FAB). Tapping it expands a labeled quick-action menu upward (add snapshot / cash flow / dividend, edit holdings, refresh, hide amounts); tap the scrim, press Esc, or tap the FAB again to dismiss. It clears Obsidian's floating toolbar and the iPhone safe area. Desktop and tablet keep the header icon buttons.
+
 | Tab | Contents |
 |-----|----------|
 | **Home** | Current total assets, allocation vs target, asset-distribution doughnut, stock holdings treemap + quote refresh (no period filtering) |
-| **Workbench** | Position tracker card + holdings tracker + the three market-signal modules (MA250 strategy signal, high-dividend TTM, ETF premium) |
-| **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details |
+| **Workbench** | MA250 strategy signal + ETF premium monitor at the top, followed by the position tracker card, holdings tracker and high-dividend TTM |
+| **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details, recurring expenses |
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
 
-The Allocation tab has one page-level statistics period: monthly (pick a month), quarterly (pick a quarter), year to date (pick a year), trailing 6 months (ending at the latest data month), or a custom range. It aggregates only range-based modules: income, expenses, surpluses, dividends, monthly overview, cash-flow details, and the monthly income/expense and total-assets charts. Point-in-time modules (total assets, allocation vs target, asset-distribution doughnut) live on the Home tab and always use the latest snapshot, independent of this period; stock holdings are live data there too, labelled "Current holdings". Month/quarter/year pickers span every loaded year, so the old standalone year selector is gone; new snapshots, income/expense records and dividends default to the period end.
+The Allocation tab has one page-level statistics period: monthly (pick a month), quarterly (pick a quarter), year to date (pick a year), trailing 6 months (ending at the latest data month), or a custom range. It aggregates only range-based modules: income, expenses, surpluses, dividends, monthly overview, cash-flow details, recurring expenses, and the monthly income/expense and total-assets charts. Point-in-time modules (total assets, allocation vs target, asset-distribution doughnut) live on the Home tab and always use the latest snapshot, independent of this period; stock holdings are live data there too, labelled "Current holdings". Month/quarter/year pickers span every loaded year, so the old standalone year selector is gone; new snapshots, income/expense records and dividends default to the period end.
 
 ### Position Tracker (分批建仓)
 
-The first card on the workbench. Click its title or **All** to open the tracker — it takes over the workbench panel, with a back button in the top-left corner.
+The build card on the workbench, after the MA250 signal and ETF premium monitor. Click its title or **All** to open the tracker — it takes over the workbench panel, with a back button in the top-left corner.
 
 **Plan list** — market / asset type / status filters plus four sort keys (P&L, budget used, updated, distance to trigger). Each row shows price, average cost, invested, remaining budget, floating P&L, progress and the next trigger price.
 
@@ -116,7 +119,7 @@ Budget validation is live: allocated, unallocated, and each stage's share are re
 ### Stock Holdings Module
 
 - The "Stock Holdings Treemap" lives on the Home tab — no view switching needed
-- Use the **Edit Holdings** button in the Home header to open the holdings page; adding a holding only needs:
+- On desktop, use the **Edit Holdings** button in the Home header; on mobile, expand the bottom-right FAB. Adding a holding only needs:
   - **Stock code**: A-share `600036` / HK `00700` / US `AAPL`
   - **Share count**: number of shares held
   - **Diluted cost (optional)**: diluted cost per share in the native currency, may be negative or zero; when ≤ 0 the tracker shows "Recovered" and the holding P/L; quote refresh never overwrites it
@@ -137,7 +140,7 @@ A standalone workbench card that reads the same holdings data and splits it into
 
 ### Market Signal Modules
 
-Three independent modules sit next to the position-tracker card — each is self-contained with its own refresh button. Nothing polls in the background: data is fetched only when you click 🔄, and the last result is cached in `Misc.md` so it's still visible next time you open the dashboard.
+Three independent modules — the MA250 signal and the ETF premium monitor sit at the top of the workbench, the high-dividend TTM follows the tracker card. Each is self-contained with its own refresh button. Nothing polls in the background: data is fetched only when you click 🔄, and the last result is cached in `Misc.md` so it's still visible next time you open the dashboard.
 
 | Module | What it shows | Data source |
 |--------|---------------|-------------|
@@ -149,13 +152,14 @@ Three independent modules sit next to the position-tracker card — each is self
 
 ### Recording Data
 
-The dashboard provides three types of data entry. On every platform they open as an in-dashboard secondary page with a back button and `Esc` support — the same drill-down pattern as the accumulation module:
+The dashboard provides four types of data entry. On every platform they open as an in-dashboard secondary page with a back button and `Esc` support — the same drill-down pattern as the accumulation module:
 
 | Action | What it does |
 |--------|-------------|
 | **➕ Add Snapshot** | Record a monthly asset snapshot — enter amounts for each asset category |
 | **💰 Add Cash Flow** | Log an income or expense entry with date, amount, and category |
 | **📈 Add Dividend** | Record dividend income with stock name, date, and amount |
+| **🔁 Recurring Expense** | Register a subscription / auto-debit rule: amount, category, weekly or monthly, first charge date, optional end date; charges then expand automatically |
 
 ### Statistics Period
 
@@ -271,6 +275,22 @@ Non-yearly data lives in a standalone file (default `Finance/Misc.md`). Each `#`
 
 > Files written by older versions (9 columns, no `CostPrice`) still load; the next save upgrades them to 10 columns.
 
+**Recurring Expenses** — subscription / auto-debit rules, written by the recurring-expense form (also safe to edit by hand):
+
+```markdown
+# Recurring Expenses
+
+| Name | Amount | Category | Frequency | StartDate | EndDate | Note |
+|------|--------|----------|-----------|-----------|---------|------|
+| iCloud storage | 6 | 订阅 | monthly | 2025-01-15 |  |  |
+| Gym | 120 | 健身 | weekly | 2025-03-03 | 2026-06-30 | 年卡 |
+```
+
+- `Frequency` is `weekly` (every 7 days from `StartDate`) or `monthly` (same day-of-month as `StartDate`, clamped to the last day of shorter months — the 31st becomes Feb 28/29); hand-written `每周` / `每月` is accepted too
+- `EndDate` is the last charge date (inclusive); leave it blank for an ongoing rule. To stop a rule while keeping history, set an end date
+- Rules are **virtual entries**: nothing is written to the yearly `YYYY.md` cash-flow table. Charges are expanded inside the selected statistics period and merged into the expense total, monthly overview and monthly cash-flow chart — do not log the same charge by hand once a rule exists
+- Editing a rule's amount also changes past periods; deleting a rule removes its whole history (use an end date if you only want to stop it)
+
 **Market signal caches** — written by the three signal modules on each manual refresh (also safe to edit by hand):
 
 ```markdown
@@ -367,7 +387,7 @@ requireConfirmDefault: true
 ```
 src/
 ├── main.ts                     # Plugin entry point & lifecycle
-├── data-store.ts               # Year files + Misc.md (holdings & signal caches)
+├── data-store.ts               # Year files + Misc.md (holdings, recurring rules & signal caches)
 ├── calculator.ts               # Pure computation layer for the yearly data
 ├── quote-service.ts            # Live quotes + FX rates (batched, qt.gtimg.cn)
 ├── index-signal-service.ts     # MA250 strategy signal (csindex.com.cn)
@@ -400,7 +420,7 @@ src/
 │   ├── holdings-chart.tsx      # Holdings treemap
 │   ├── components/             # Tabs, generic DataTable, metric cards, market signals,
 │   │                           #   and components/accumulation/* (card, list, detail, timeline…)
-│   ├── forms/                  # Snapshot / cash flow / dividend / holding / accumulation forms
+│   ├── forms/                  # Snapshot / cash flow / recurring / dividend / holding / accumulation forms
 │   │                           #   + form-page (secondary page shell) & form-registry (shared spec)
 │   └── hooks/                  # use-quote-refresh
 └── views/

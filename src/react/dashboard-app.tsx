@@ -493,7 +493,8 @@ function FinanceAppContent({
           </div>
         ) : null}
 
-        {/* 工作台：建仓卡 + 持仓跟踪 + 市场信号瀑布流。
+        {/* 工作台：红利低波信号 + 美股溢价监控置顶（打开工作台先看两个监控），
+            其后是建仓卡 + 持仓跟踪 + 高股息。顺序即瀑布流顺序，改这里即可换位。
             常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
             点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
         <div
@@ -501,6 +502,8 @@ function FinanceAppContent({
           data-active={tab === "workbench" && accScreen === null}
         >
           <Masonry maxCols={3}>
+            <IndexSignalSection store={store} />
+            <EtfPremiumSection store={store} />
             <AccumulationCard
               store={accumulationStore}
               maskNumbers={maskNumbers}
@@ -515,9 +518,7 @@ function FinanceAppContent({
               maskNumbers={maskNumbers}
               onEditHoldings={() => requestForm({ kind: "holdings" })}
             />
-            <IndexSignalSection store={store} />
             <DividendYieldSection store={store} maskNumbers={maskNumbers} />
-            <EtfPremiumSection store={store} />
           </Masonry>
         </div>
 

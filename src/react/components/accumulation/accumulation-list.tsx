@@ -70,7 +70,6 @@ export function AccumulationList({
     {
       key: "name",
       header: t("acc.list.col.name"),
-      excludeFromCard: true,
       cell: (row) => (
         <span className="finance-holding-name">
           {row.plan.name}
@@ -84,20 +83,17 @@ export function AccumulationList({
     {
       key: "market",
       header: t("acc.list.col.market"),
-      hideOnMobile: true,
       cell: (row) => marketLabel(row.plan.market),
     },
     {
       key: "assetType",
       header: t("acc.list.col.assetType"),
-      hideOnMobile: true,
       cell: (row) => assetTypeLabel(row.plan.assetType),
     },
     {
       key: "price",
       header: t("acc.list.col.price"),
       numeric: true,
-      hideOnMobile: true,
       cell: (row) =>
         row.plan.currentPrice > 0
           ? mask(formatPrice(row.plan.currentPrice))
@@ -107,7 +103,6 @@ export function AccumulationList({
       key: "avgCost",
       header: t("acc.list.col.avgCost"),
       numeric: true,
-      hideOnMobile: true,
       cell: (row) => (row.metrics.shares > 0 ? mask(formatPrice(row.metrics.avgCost, 3)) : "—"),
     },
     {
@@ -120,7 +115,6 @@ export function AccumulationList({
       key: "remaining",
       header: t("acc.list.col.remaining"),
       numeric: true,
-      hideOnMobile: true,
       cell: (row) => (
         <span className={row.metrics.remainingBudgetCents < 0 ? "finance-acc-over" : undefined}>
           {mask(formatCents(row.metrics.remainingBudgetCents))}
@@ -268,16 +262,9 @@ export function AccumulationList({
           columns={columns}
           rows={rows}
           rowKey={(row) => row.plan.id}
-          mobileMode="card"
           stickyLabel={false}
           actions={actions}
           actionsHeader={t("acc.list.col.actions")}
-          renderCardHead={(row) => (
-            <span className="finance-dt-card-date">
-              {row.plan.name}
-              <span className="finance-holding-symbol">{row.plan.symbol}</span>
-            </span>
-          )}
           emptyText={t("acc.list.empty")}
         />
       </div>

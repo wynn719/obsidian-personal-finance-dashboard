@@ -29,8 +29,7 @@ export function AccumulationTrades({
     {
       key: "date",
       header: t("acc.trade.date"),
-      excludeFromCard: true,
-      cell: (trade) => <span className="finance-dt-card-date">{trade.date}</span>,
+      cell: (trade) => trade.date,
     },
     {
       key: "stage",
@@ -68,13 +67,11 @@ export function AccumulationTrades({
       key: "fee",
       header: t("acc.trade.fee"),
       numeric: true,
-      hideOnMobile: true,
       cell: (trade) => mask(formatCents(trade.feeCents)),
     },
     {
       key: "note",
       header: t("acc.trade.note"),
-      hideOnMobile: true,
       cell: (trade) => trade.note || "—",
     },
   ];
@@ -101,16 +98,9 @@ export function AccumulationTrades({
       columns={columns}
       rows={trades}
       rowKey={(trade) => trade.id}
-      mobileMode="card"
       stickyLabel={false}
       actions={actions}
       actionsHeader={t("acc.list.col.actions")}
-      renderCardHead={(trade) => (
-        <span className="finance-dt-card-date">
-          {trade.date}
-          <span className="finance-holding-symbol">{tradeSideLabel(trade.side)}</span>
-        </span>
-      )}
       emptyText={t("acc.empty.text")}
     />
   );

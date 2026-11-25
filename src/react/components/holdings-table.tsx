@@ -59,7 +59,6 @@ export function HoldingsTable({
           <span className="finance-holding-symbol">{h.symbol}</span>
         </span>
       ),
-      excludeFromCard: true,
     },
     {
       key: "price",
@@ -69,7 +68,6 @@ export function HoldingsTable({
           ? mask(`${h.price.toFixed(2)} ${h.currency ?? ""}`)
           : "—",
       numeric: true,
-      hideOnMobile: true,
     },
     {
       key: "change",
@@ -85,7 +83,6 @@ export function HoldingsTable({
         );
       },
       numeric: true,
-      hideOnMobile: true,
     },
     {
       key: "amount",
@@ -108,10 +105,6 @@ export function HoldingsTable({
       numeric: true,
     },
   ];
-
-  const renderCardHead = (h: StockHolding) => (
-    <span className="finance-dt-card-date">{h.name}</span>
-  );
 
   const actions = (h: StockHolding) => (
     <>
@@ -136,15 +129,6 @@ export function HoldingsTable({
     </>
   );
 
-  const cardSummary = (
-    <div className="finance-dt-row">
-      <span className="finance-dt-label">{t("holdings.totalValue")}</span>
-      <span className="finance-dt-value finance-bold">
-        {mask(formatCurrencyCompact(total))}
-      </span>
-    </div>
-  );
-
   return (
     <div className={bare ? "finance-holdings-bare" : "finance-section"}>
       {bare ? null : (
@@ -154,13 +138,10 @@ export function HoldingsTable({
         columns={columns}
         rows={holdings}
         rowKey={(h) => h.id}
-        mobileMode="card"
         stickyLabel={false}
-        renderCardHead={renderCardHead}
         actions={actions}
         actionsHeader={t("holdings.col.actions")}
         summaryRow={summaryRow}
-        cardSummary={cardSummary}
         emptyText={t("holdings.empty")}
       />
     </div>

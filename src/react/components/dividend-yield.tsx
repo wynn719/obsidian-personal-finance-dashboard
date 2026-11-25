@@ -55,7 +55,6 @@ export function DividendYieldSection({
     {
       key: "name",
       header: t("dividendYield.col.name"),
-      excludeFromCard: true,
       cell: (r) => (
         <span className="finance-holding-name">
           {r.name}
@@ -137,9 +136,7 @@ export function DividendYieldSection({
         columns={columns}
         rows={rows}
         rowKey={(r) => r.symbol}
-        mobileMode="table"
         stickyLabel={false}
-        className="finance-dy-table finance-mobile-table"
         emptyText={t("dividendYield.empty")}
       />
     </div>

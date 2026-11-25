@@ -40,7 +40,6 @@ export function CashFlowDetailsTable({
       key: "date",
       header: t("cashFlow.col.date"),
       cell: (r) => r.date.substring(5),
-      excludeFromCard: true,
     },
     {
       key: "type",
@@ -51,7 +50,6 @@ export function CashFlowDetailsTable({
           {r.type === "income" ? t("cashFlow.type.income") : t("cashFlow.type.expense")}
         </>
       ),
-      excludeFromCard: true,
     },
     { key: "category", header: t("cashFlow.col.category"), cell: (r) => r.category },
     {
@@ -71,16 +69,6 @@ export function CashFlowDetailsTable({
       className: "finance-note",
     },
   ];
-
-  const renderCardHead = (r: CashFlowRecord) => (
-    <>
-      <span className="finance-dt-card-date">{r.date.substring(5)}</span>
-      <span className={`finance-dt-card-type ${r.type}`}>
-        <Icon name={r.type === "income" ? "trending-up" : "trending-down"} />
-        {r.type === "income" ? t("cashFlow.type.income") : t("cashFlow.type.expense")}
-      </span>
-    </>
-  );
 
   const actions = (r: CashFlowRecord) => (
     <>
@@ -129,9 +117,7 @@ export function CashFlowDetailsTable({
             columns={columns}
             rows={display}
             rowKey={(r) => r.id}
-            mobileMode="card"
             stickyLabel={false}
-            renderCardHead={renderCardHead}
             actions={actions}
             actionsHeader={t("cashFlow.col.actions")}
             emptyText={t("cashFlow.empty")}

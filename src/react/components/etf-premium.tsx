@@ -83,14 +83,12 @@ export function EtfPremiumSection({ store }: EtfPremiumSectionProps) {
       key: "fee",
       header: t("etfPremium.col.fee"),
       numeric: true,
-      hideOnMobile: true,
       cell: (r) => `${r.fee.toFixed(2)}%`,
     },
     {
       key: "scale",
       header: t("etfPremium.col.scale"),
       numeric: true,
-      hideOnMobile: true,
       cell: (r) => r.scale.toFixed(2),
     },
   ];
@@ -134,9 +132,7 @@ export function EtfPremiumSection({ store }: EtfPremiumSectionProps) {
           columns={columns}
           rows={visible}
           rowKey={(r) => r.code}
-          mobileMode="table"
           stickyLabel={false}
-          className="finance-etf-table finance-mobile-table"
         />
       ) : rows.length === 0 ? (
         <p className="finance-empty">{t("etfPremium.empty")}</p>

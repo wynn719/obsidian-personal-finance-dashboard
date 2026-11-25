@@ -29,21 +29,18 @@ export function MonthlyOverviewTable({
       key: "month",
       header: t("overview.col.month"),
       cell: (r) => r.month.substring(5),
-      excludeFromCard: true,
     },
     {
       key: "salary",
       header: t("overview.col.salary"),
       cell: (r) => mask(formatCurrencyCompact(r.salaryIncome)),
       numeric: true,
-      excludeFromCard: true,
     },
     {
       key: "otherIncome",
       header: t("overview.col.otherIncome"),
       cell: (r) => mask(formatCurrencyCompact(r.otherIncome)),
       numeric: true,
-      excludeFromCard: true,
     },
     ...allCategories.map((cat) => ({
       key: cat,
@@ -51,7 +48,6 @@ export function MonthlyOverviewTable({
       cell: (r: MonthlyOverviewRow) =>
         mask(formatCurrencyCompact(r.categoryAmounts[cat] ?? 0)),
       numeric: true,
-      excludeFromCard: true,
     })),
     {
       key: "totalAssets",
@@ -88,13 +84,8 @@ export function MonthlyOverviewTable({
       header: t("overview.col.note"),
       cell: (r) => r.note,
       className: "finance-note",
-      excludeFromCard: true,
     },
   ];
-
-  const renderCardHead = (r: MonthlyOverviewRow) => (
-    <span className="finance-dt-card-date">{r.month.substring(5)}</span>
-  );
 
   const actions = (row: MonthlyOverviewRow) => (
     <>
@@ -124,9 +115,7 @@ export function MonthlyOverviewTable({
         columns={columns}
         rows={rows}
         rowKey={(r) => r.month}
-        mobileMode="card"
         stickyLabel={true}
-        renderCardHead={renderCardHead}
         actions={actions}
         actionsHeader={t("overview.col.actions")}
         emptyText={t("overview.empty")}

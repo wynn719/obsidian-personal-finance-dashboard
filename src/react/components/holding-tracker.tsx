@@ -72,7 +72,6 @@ export function HoldingTrackerSection({
           </span>
         </span>
       ),
-      excludeFromCard: true,
     },
     {
       key: "price",
@@ -196,9 +195,7 @@ export function HoldingTrackerSection({
               columns={columns}
               rows={group.rows}
               rowKey={(r) => r.id}
-              mobileMode="table"
               stickyLabel={false}
-              className="finance-ht-table finance-mobile-table"
             />
           </div>
         ))

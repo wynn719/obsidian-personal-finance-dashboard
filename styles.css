@@ -1143,8 +1143,8 @@
   background-color: transparent;
 }
 
-/* 表格密度全端统一（取值同移动端设计稿）：13px 正文 / 26px 表头 / 44px 行高。
-   table-layout 保持 auto —— 桌面 ETF 有 5 列，不能套用移动端按 3 列写死的百分比列宽。 */
+/* 表格密度全端统一：13px 正文 / 26px 表头 / 44px 行高。
+   table-layout:auto；窄屏放不下时由 .finance-table-wrapper 横向滚动，列宽与桌面一致。 */
 .finance-table {
   width: 100%;
   border-collapse: separate;
@@ -1209,13 +1209,14 @@
   border-bottom: none;
 }
 
-/* 数字列：右对齐 + 等宽数字。字号跟随表格正文，不削弱层级——
-   资产配置/月度总览里数字就是主内容，只有比较型表（dy/etf）才降级为次级灰字。 */
+/* 数字列：右对齐 + 等宽数字（tabular-nums 保证每个数字占同样宽度，跨行也对齐）。
+   字形吃 --fd-font-numeric（与正文同族），比主题的等宽字体更接近账本正文的笔触；
+   字号跟随表格正文，不削弱层级——所有表格同一口径。 */
 .finance-number {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  font-family: var(--font-monospace);
+  font-family: var(--fd-font-numeric);
   font-size: var(--fd-table-font);
   letter-spacing: -0.01em;
 }
@@ -1754,100 +1755,6 @@
 }
 
 /* ════════════════════════════════════════════════════════════
-   11. 移动端卡片视图（DataTable mobileMode：纵向堆叠）
-   ════════════════════════════════════════════════════════════ */
-.finance-dt-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fd-space-2);
-}
-
-.finance-dt-card {
-  background: var(--background-primary);
-  border: none;
-  border-radius: var(--fd-card-radius);
-  padding: var(--fd-card-padding);
-  box-shadow: var(--fd-card-shadow);
-}
-
-.finance-dt-card-summary {
-  background: var(--background-secondary);
-  font-weight: 600;
-}
-
-.finance-dt-card-head {
-  display: flex;
-  align-items: center;
-  gap: var(--fd-space-2);
-  margin-bottom: var(--fd-space-2);
-  padding-bottom: var(--fd-space-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.finance-dt-card-date {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.finance-dt-card-type {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.82em;
-  color: var(--text-muted);
-}
-
-.finance-dt-card-type.income {
-  color: var(--fd-negative); /* A股习惯：流入红 */
-}
-
-.finance-dt-card-type.expense {
-  color: var(--fd-positive); /* 流出绿 */
-}
-
-.finance-dt-card-actions {
-  margin-left: auto;
-  display: inline-flex;
-  gap: 2px;
-}
-
-.finance-dt-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fd-space-1);
-}
-
-.finance-dt-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--fd-space-3);
-}
-
-.finance-dt-label {
-  font-size: 0.8em;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.finance-dt-value {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  font-family: var(--font-monospace);
-  font-size: 0.9em;
-}
-
-.finance-dt-note {
-  font-family: var(--font-interface);
-  color: var(--text-muted);
-  font-size: 0.8em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 60%;
-}
-
-/* ════════════════════════════════════════════════════════════
    12. 股票持仓模块
    ════════════════════════════════════════════════════════════ */
 /* Treemap 要放下多个方块，比折线/柱状图高一档（全端一致） */
@@ -2076,9 +1983,8 @@
    13. 响应式（data-layout 顶层下发，断点=容器宽）
    full ≥1100 | compact 768–1099 | mobile <768
 
-   第 1–12 节已经是「移动端口径的全端基础规则」，本节只保留真正
-   与屏幕尺寸相关的差异：页面留白、窄屏隐藏、比较型表的固定列宽、
-   瀑布流在手机端退化为单列。
+   前面各节已经是全端共用的基础规则，本节只保留真正
+   与屏幕尺寸相关的差异：页面留白、瀑布流在手机端退化为单列。
    ════════════════════════════════════════════════════════════ */
 
 /* 手机：16px 页面留白 + 为 Obsidian 悬浮操作栏预留空间（叠加 iPhone 底部安全区）。
@@ -2100,14 +2006,9 @@
   background-color: var(--fd-page-bg);
 }
 
-/* 手机隐藏四张重表格（宽表在 343px 下无法阅读）。
-   桌面保留全部模块，两张宽表在瀑布流下方整行铺满。 */
-[data-layout="mobile"] .finance-allocation-section,
-[data-layout="mobile"] .finance-dividend-section,
-[data-layout="mobile"] .finance-overview-section,
-[data-layout="mobile"] .finance-cashflow-section {
-  display: none;
-}
+/* 手机端不再隐藏任何模块，也不对表格做特殊展示：
+   所有表格与桌面共用同一套结构，窄屏放不下时由
+   .finance-table-wrapper 横向滚动。 */
 
 /* 经常性支出卡片：说明文字单独成行，避免和标题挤在同一行车头上。 */
 .finance-recurring-name {
@@ -2183,78 +2084,6 @@
   min-height: var(--fd-period-control-height);
 }
 
-/* —— 比较型表（TTM 股息率 / ETF 溢价）——
-   手机按设计稿比例固定列宽；桌面 ETF 多出费率/规模两列，走 table-layout:auto。 */
-[data-layout="mobile"] .finance-mobile-table {
-  border-collapse: collapse;
-  table-layout: fixed;
-  width: 100%;
-  margin-top: 2px;
-}
-
-[data-layout="mobile"] .finance-dy-table th:nth-child(1),
-[data-layout="mobile"] .finance-dy-table td:nth-child(1) {
-  width: 38%;
-}
-
-[data-layout="mobile"] .finance-dy-table th:nth-child(2),
-[data-layout="mobile"] .finance-dy-table td:nth-child(2) {
-  width: 20%;
-}
-
-[data-layout="mobile"] .finance-dy-table th:nth-child(3),
-[data-layout="mobile"] .finance-dy-table td:nth-child(3) {
-  width: 22%;
-}
-
-[data-layout="mobile"] .finance-dy-table th:nth-child(4),
-[data-layout="mobile"] .finance-dy-table td:nth-child(4) {
-  width: 20%;
-}
-
-/* 持仓跟踪：名称 / 现价 / 成本价 / 收益率 四列 */
-[data-layout="mobile"] .finance-ht-table th:nth-child(1),
-[data-layout="mobile"] .finance-ht-table td:nth-child(1) {
-  width: 38%;
-}
-
-[data-layout="mobile"] .finance-ht-table th:nth-child(2),
-[data-layout="mobile"] .finance-ht-table td:nth-child(2) {
-  width: 20%;
-}
-
-[data-layout="mobile"] .finance-ht-table th:nth-child(3),
-[data-layout="mobile"] .finance-ht-table td:nth-child(3) {
-  width: 21%;
-}
-
-[data-layout="mobile"] .finance-ht-table th:nth-child(4),
-[data-layout="mobile"] .finance-ht-table td:nth-child(4) {
-  width: 21%;
-}
-
-[data-layout="mobile"] .finance-etf-table th:nth-child(1),
-[data-layout="mobile"] .finance-etf-table td:nth-child(1) {
-  width: 46%;
-}
-
-[data-layout="mobile"] .finance-etf-table th:nth-child(2),
-[data-layout="mobile"] .finance-etf-table td:nth-child(2) {
-  width: 27%;
-}
-
-[data-layout="mobile"] .finance-etf-table th:nth-child(3),
-[data-layout="mobile"] .finance-etf-table td:nth-child(3) {
-  width: 27%;
-}
-
-/* 表格自身不再是卡片：外层 section 已是白卡，再套一层会出现双层内边距 */
-[data-layout="mobile"] .finance-dy-section .finance-table-wrapper,
-[data-layout="mobile"] .finance-etf-section .finance-table-wrapper,
-[data-layout="mobile"] .finance-ht-section .finance-table-wrapper {
-  overflow: visible;
-}
-
 /* 手机不展示「更新于」：标题行让位给过滤控件，TTM 的时间在 10px 的 dy-meta 里 */
 .finance-dashboard[data-layout="mobile"] .finance-quote-time {
   display: none;
@@ -2264,57 +2093,6 @@
 [data-layout="mobile"] .finance-etf-section .finance-empty,
 [data-layout="mobile"] .finance-ht-section .finance-empty {
   padding: 20px 8px;
-}
-
-/* —— 比较型表的列内层级：名称+代码双行、次级数字弱化、主锚点列强调 —— */
-.finance-mobile-table .finance-holding-name {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.finance-mobile-table .finance-holding-symbol {
-  font-size: 9px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  padding: 0;
-  background: none;
-  opacity: 0.55;
-  line-height: 1.2;
-}
-
-/* 现价 / TTM 属次级数值：12px、弱化到 muted，让股息率站出来 */
-.finance-mobile-table td.finance-number {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* 读表主锚点列：TTM 的股息率、ETF 的溢价率 */
-.finance-mobile-table td.finance-dy-yield,
-.finance-mobile-table td.finance-bold {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
-.finance-mobile-table td.finance-dy-yield .finance-dy-yield-high {
-  color: var(--fd-up);
-}
-
-/* 持仓跟踪的收益率列与 TTM 股息率同级：数字放大、回到正文色 */
-[data-layout="mobile"] .finance-mobile-table td.finance-ht-return {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
-/* 末行去底边：移动端 td 的 hairline 规则特异性更高，需要在这里压一次 */
-.finance-mobile-table tbody tr:last-child td {
-  border-bottom: none;
 }
 
 /* ════════════════════════════════════════════════════════════

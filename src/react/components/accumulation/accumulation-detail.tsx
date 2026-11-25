@@ -242,7 +242,7 @@ export function AccumulationDetail({
   ];
 
   const adjustmentColumns: Column<PlanAdjustment>[] = [
-    { key: "date", header: t("acc.trade.date"), excludeFromCard: true, cell: (row) => row.date },
+    { key: "date", header: t("acc.trade.date"), cell: (row) => row.date },
     {
       key: "stage",
       header: t("acc.compare.col.stage"),
@@ -254,7 +254,7 @@ export function AccumulationDetail({
       header: t("acc.detail.compare"),
       cell: (row) => `${row.before || "—"} → ${row.after || "—"}`,
     },
-    { key: "note", header: t("acc.trade.note"), hideOnMobile: true, cell: (row) => row.note || "—" },
+    { key: "note", header: t("acc.trade.note"), cell: (row) => row.note || "—" },
   ];
 
   return (
@@ -484,7 +484,6 @@ export function AccumulationDetail({
           columns={adjustmentColumns}
           rows={store.getAdjustments(plan.id)}
           rowKey={(row) => `${row.date}-${row.stageOrder}-${row.field}`}
-          mobileMode="card"
           stickyLabel={false}
           emptyText={t("acc.empty.text")}
         />

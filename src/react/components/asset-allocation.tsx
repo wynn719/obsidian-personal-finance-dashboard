@@ -21,7 +21,6 @@ export function AssetAllocationTable({
       key: "category",
       header: t("allocation.col.category"),
       cell: (r) => r.category,
-      excludeFromCard: true,
     },
     {
       key: "amount",
@@ -40,7 +39,6 @@ export function AssetAllocationTable({
       header: t("allocation.col.targetPercent"),
       cell: (r) => (r.targetPercent !== null ? `${r.targetPercent.toFixed(2)}%` : "-"),
       numeric: true,
-      excludeFromCard: true,
     },
     {
       key: "deviation",
@@ -102,16 +100,6 @@ export function AssetAllocationTable({
     </>
   );
 
-  // 卡片模式合计卡（移动端）
-  const cardSummary = (
-    <div className="finance-dt-row">
-      <span className="finance-dt-label">{t("allocation.total")}</span>
-      <span className="finance-dt-value finance-bold">
-        {mask(formatCurrencyCompact(totalAmount))}
-      </span>
-    </div>
-  );
-
   return (
     <div className="finance-section finance-allocation-section">
       <CardHeader
@@ -124,10 +112,8 @@ export function AssetAllocationTable({
         rows={rows}
         rowKey={(r) => r.category}
         rowClassName={rowClassName}
-        mobileMode="card"
         stickyLabel={false}
         summaryRow={summaryRow}
-        cardSummary={cardSummary}
         emptyText={t("allocation.empty")}
       />
     </div>

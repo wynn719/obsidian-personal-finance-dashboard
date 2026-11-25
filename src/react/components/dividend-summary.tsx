@@ -18,7 +18,6 @@ export function DividendSummaryTable({
       key: "stockName",
       header: t("dividend.col.stock"),
       cell: (r) => r.stockName,
-      excludeFromCard: true,
     },
     {
       key: "amounts",
@@ -45,16 +44,6 @@ export function DividendSummaryTable({
     </>
   );
 
-  // 卡片模式下的合计卡（移动端）：金额明细列在窄屏会撑爆表格，故 mobile 端走卡片
-  const cardSummary = (
-    <div className="finance-dt-row">
-      <span className="finance-dt-label">{t("dividend.grandTotal")}</span>
-      <span className="finance-dt-value finance-bold">
-        {mask(formatCurrencyCompact(grandTotal))}
-      </span>
-    </div>
-  );
-
   return (
     <div className="finance-section finance-dividend-section">
       <CardHeader
@@ -66,10 +55,8 @@ export function DividendSummaryTable({
         columns={columns}
         rows={rows}
         rowKey={(r) => r.stockName}
-        mobileMode="card"
         stickyLabel={false}
         summaryRow={summaryRow}
-        cardSummary={cardSummary}
         emptyText={t("dividend.empty")}
       />
     </div>

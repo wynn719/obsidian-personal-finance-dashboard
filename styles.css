@@ -1639,6 +1639,28 @@
   letter-spacing: -0.01em;
 }
 
+/* 建仓详情的代码胶囊跟在标题后面，保持同一行 */
+.finance-form-page-title .finance-holding-symbol {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* 本页动作（建仓详情：状态徽标 + 编辑 / 归档 / 删除）靠右 */
+.finance-form-page-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fd-space-1);
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+/* bare 二级页的内容区：内容自带卡片，这里不再加内边距与白底卡 */
+.finance-form-page-plain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .finance-form-page-body {
   min-width: 0;
   padding: var(--fd-space-3);
@@ -1730,9 +1752,11 @@
   justify-content: center;
 }
 
-/* 非 mobile（桌面 / 分栏）：二级页收窄居中，控件回到桌面密度，保存键不铺满。
+/* 非 mobile（桌面 / 分栏）：表单二级页收窄居中，控件回到桌面密度，保存键不铺满。
+   bare 二级页（建仓列表 / 详情）内容自带卡片，整宽铺开。
    用 data-layout 而不是视口宽度——桌面分栏窄到 768 以下时仍按 mobile 处理。 */
-.finance-dashboard:not([data-layout="mobile"]) .finance-form-page {
+.finance-dashboard:not([data-layout="mobile"])
+  .finance-form-page:not(.finance-form-page-bare) {
   max-width: 760px;
   margin: 0 auto;
 }
@@ -2174,6 +2198,19 @@
 /* 二级页（表单）没有顶部栏，补回被顶栏接管的页面顶部间距 */
 [data-layout="mobile"] .finance-page-scroll {
   padding-top: var(--fd-space-4);
+}
+
+/* 带本页动作的工具条在窄屏折两行：标题独占一行，返回 + 动作在下一行。
+   建仓详情是「徽标 + 编辑 / 归档 / 删除」，和标题挤一行会把计划名压成省略号。 */
+[data-layout="mobile"] .finance-form-page-toolbar:has(.finance-form-page-actions) {
+  flex-wrap: wrap;
+}
+
+[data-layout="mobile"]
+  .finance-form-page-toolbar:has(.finance-form-page-actions)
+  .finance-form-page-title {
+  order: -1;
+  width: 100%;
 }
 
 /* 视图容器本身也染同一灰底，否则 contentEl 之外的边距仍是主题底色 */
@@ -2867,60 +2904,12 @@
   min-width: 72px;
 }
 
-/* — 视图容器与工具条 — */
+/* — 视图容器 — */
+/* 建仓列表 / 详情走统一二级页（FormPage bare），这里只是外壳 + 按钮特异性前缀 */
 .finance-acc-module {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.finance-acc-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--fd-space-2);
-  margin-bottom: var(--fd-space-3);
-  min-width: 0;
-}
-
-.finance-acc-toolbar-title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: var(--fd-card-title-size);
-  font-weight: var(--fd-card-title-weight);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.finance-acc-toolbar-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fd-space-1);
-  margin-left: auto;
-  flex: 0 0 auto;
-}
-
-.finance-acc-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: var(--fd-control-size);
-  min-height: 0;
-  padding: 0 var(--fd-space-2);
-  border: none;
-  border-radius: var(--fd-radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--fd-table-font);
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-
-.finance-acc-back:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
 }
 
 /* — 筛选区 — */
@@ -3458,15 +3447,6 @@
   flex-wrap: wrap;
 }
 
-[data-layout="mobile"] .finance-acc-toolbar {
-  flex-wrap: wrap;
-}
-
-[data-layout="mobile"] .finance-acc-toolbar-title {
-  order: -1;
-  width: 100%;
-}
-
 /* 超投/超额：用警示色，别跟「跌绿」混为一谈 */
 .finance-acc-over {
   color: var(--fd-warning);
@@ -3484,11 +3464,6 @@
 .finance-acc-progress-cell .finance-acc-bar {
   flex: 1 1 64px;
   min-width: 64px;
-}
-
-/* 列表工具条的「新建计划」靠右，别贴着标题 */
-.finance-acc-toolbar .finance-btn-cta {
-  margin-left: auto;
 }
 
 /* 已达触发价的提示不能比背景还弱 */
@@ -3552,7 +3527,6 @@
    和 `padding: 4px 16px`、`width: 100%`。卡片里的计划行因此多出一条灰底并整体缩进 16px。
    这里用容器前缀把特异性抬到 (0,2,x)，并把 hover 一并重声明（否则 hover 也输给基础态）。 */
 .finance-acc-card .finance-acc-compact-row,
-.finance-acc-module .finance-acc-back,
 .finance-acc-module .finance-btn-small {
   background-color: transparent;
   box-shadow: none;
@@ -3571,15 +3545,8 @@
   background-color: transparent;
 }
 
-.finance-acc-module .finance-acc-back:hover,
 .finance-acc-module .finance-btn-small:hover {
   background-color: var(--background-modifier-hover);
-}
-
-.finance-acc-module .finance-acc-back {
-  width: auto;
-  height: var(--fd-control-size);
-  padding: 0 var(--fd-space-2);
 }
 
 .finance-acc-module .finance-btn-small {

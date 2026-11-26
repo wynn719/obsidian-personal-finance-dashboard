@@ -9,6 +9,7 @@ import type {
 } from "../../../accumulation/types";
 import { t } from "../../../i18n";
 import { Icon } from "../../icon";
+import { FormPage } from "../../forms/form-page";
 import { DataTable, type Column } from "../data-table";
 import { AccBadge } from "./accumulation-badge";
 import { AccProgress } from "./accumulation-progress";
@@ -182,19 +183,17 @@ export function AccumulationList({
   );
 
   return (
-    <div className="finance-acc-module">
-      <div className="finance-acc-toolbar">
-        <button className="finance-acc-back" onClick={onBack}>
-          <Icon name="arrow-left" />
-          {t("acc.btn.back")}
-        </button>
-        <span className="finance-acc-toolbar-title">{t("acc.list.title")}</span>
+    <FormPage
+      bare
+      title={t("acc.list.title")}
+      onBack={onBack}
+      actions={
         <button className="finance-btn finance-btn-cta" onClick={onCreate}>
           <Icon name="plus" />
           <span className="finance-btn-label">{t("acc.btn.new")}</span>
         </button>
-      </div>
-
+      }
+    >
       <div className="finance-acc-filters">
         <span className="finance-acc-filter-group">
           <span className="finance-acc-filter-label">{t("acc.filter.market")}</span>
@@ -268,6 +267,6 @@ export function AccumulationList({
           emptyText={t("acc.list.empty")}
         />
       </div>
-    </div>
+    </FormPage>
   );
 }

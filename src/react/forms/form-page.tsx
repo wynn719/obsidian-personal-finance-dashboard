@@ -3,21 +3,36 @@ import { t } from "../../i18n";
 import { Icon } from "../icon";
 
 interface FormPageProps {
-  title: string;
+  title: ReactNode;
   onBack: () => void;
+  /** 内容自带卡片（建仓列表 / 详情）：不再套白色底卡，也不限宽 */
+  bare?: boolean;
+  /** 工具条右侧动作（建仓详情：状态徽标 + 编辑 / 归档 / 删除） */
+  actions?: ReactNode;
   children: ReactNode;
 }
 
 /**
- * 表单「二级页」外壳。
+ * 二级页外壳 —— 全站唯一的「下钻页面」容器。
  *
- * 全端（桌面 / 移动）不再用居中弹窗承载增删改表单，而是把表单铺成一页：
- * 顶部一条返回工具条 + 下方白色表单卡，视觉与建仓模块的 list/detail
- * 视图栈保持一致；Esc 与「返回」按钮走同一个弹栈动作。
+ * 表单、持仓管理、建仓列表 / 详情都挂在这一层上：顶部一条返回工具条
+ * （右侧可放本页动作），下面是页面内容。内容自带卡片的页面用 `bare`
+ * （不套白底卡、桌面不限宽），表单类用默认的白色表单卡。
+ * Esc 与「返回」按钮走 FinanceApp 同一个弹栈动作。
  */
-export function FormPage({ title, onBack, children }: FormPageProps) {
+export function FormPage({
+  title,
+  onBack,
+  bare = false,
+  actions,
+  children,
+}: FormPageProps) {
   return (
-    <div className="finance-form-page">
+    <div
+      className={
+        bare ? "finance-form-page finance-form-page-bare" : "finance-form-page"
+      }
+    >
       <div className="finance-form-page-toolbar">
         <button
           type="button"
@@ -30,10 +45,17 @@ export function FormPage({ title, onBack, children }: FormPageProps) {
           <span className="finance-form-page-back-label">{t("form.back")}</span>
         </button>
         <span className="finance-form-page-title">{title}</span>
+        {actions ? (
+          <span className="finance-form-page-actions">{actions}</span>
+        ) : null}
       </div>
-      <div className="finance-form-page-body finance-form-surface">
-        {children}
-      </div>
+      {bare ? (
+        <div className="finance-form-page-plain">{children}</div>
+      ) : (
+        <div className="finance-form-page-body finance-form-surface">
+          {children}
+        </div>
+      )}
     </div>
   );
 }

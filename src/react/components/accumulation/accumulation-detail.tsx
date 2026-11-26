@@ -19,6 +19,7 @@ import type {
 import type { AccumulationStore } from "../../../accumulation/store";
 import { t } from "../../../i18n";
 import { Icon } from "../../icon";
+import { FormPage } from "../../forms/form-page";
 import { CardChip, CardHeader, CardIconButton } from "../card-header";
 import { DataTable, type Column } from "../data-table";
 import { AccBadge } from "./accumulation-badge";
@@ -258,17 +259,17 @@ export function AccumulationDetail({
   ];
 
   return (
-    <div className="finance-acc-module">
-      <div className="finance-acc-toolbar">
-        <button className="finance-acc-back" onClick={onBack}>
-          <Icon name="arrow-left" />
-          {t("acc.btn.back")}
-        </button>
-        <span className="finance-acc-toolbar-title">
+    <FormPage
+      bare
+      onBack={onBack}
+      title={
+        <>
           {plan.name}
           <span className="finance-holding-symbol">{plan.symbol}</span>
-        </span>
-        <span className="finance-acc-toolbar-actions">
+        </>
+      }
+      actions={
+        <>
           <AccBadge status={status} kind="plan" />
           <button
             className="finance-btn-small"
@@ -293,8 +294,9 @@ export function AccumulationDetail({
           >
             <Icon name="trash-2" />
           </button>
-        </span>
-      </div>
+        </>
+      }
+    >
 
       {broken ? (
         <p className="finance-acc-warning">
@@ -502,6 +504,6 @@ export function AccumulationDetail({
         value={plan.review}
         onSave={(text) => store.setSectionText(plan.id, "review", text)}
       />
-    </div>
+    </FormPage>
   );
 }

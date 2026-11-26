@@ -86,7 +86,7 @@ Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处�
 
 ## 分批建仓（Position Tracker，2026-11-05 落地第一批）
 - 第一个模块的整体规范见 `docs/ACCUMULATION.md`；数据落 `Finance/Investment/Accumulation/plans/{symbol}-{id}.md`，独立 `AccumulationStore`，不碰 `DataStore` 的 Finance/* 通道
-- 入口在工作台第一张卡 → 整块切视图栈（list / detail），**不新增页级 tab**
+- 入口在工作台第一张卡 → 压入 `FinanceApp` 的**统一二级页栈**（`{kind:"acc",screen}`，与表单同栈、同 FormPage 外壳、同 scroll 还原与 Esc 弹栈），**不新增页级 tab**。列表 filter/sort 状态在栈外的 `FinanceApp`，进详情不丢
 - **金额一律整数分**（`Cents`），只在 toCents / 写盘取整；`utils.formatCurrency` 带千分位且被 29 处引用，**不许改**，本模块自带 `formatCents`
 - **阶段状态是派生态**：文件只存 `skippedAt / voidedAt / confirmedAt`，其余由成交+现价推导；右侧确认只认 `confirmedAt`，涨价永不触发
 - 触发价锚定 `referencePrice`；`Trigger` 列只读，读入时按 `Drop%`/`Target` 重算

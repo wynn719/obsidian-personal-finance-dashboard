@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   filterPlanRows,
   resolveFxRate,
@@ -20,6 +19,7 @@ import { useAccumulationData } from "../../use-accumulation-data";
 import { AccumulationDetail } from "./accumulation-detail";
 import { AccumulationList } from "./accumulation-list";
 
+/** 建仓的两个页面；由 FinanceApp 的二级页栈统一持有与弹栈。 */
 export type AccScreen = { kind: "list" } | { kind: "detail"; planId: string };
 
 interface AccumulationModuleProps {
@@ -28,7 +28,12 @@ interface AccumulationModuleProps {
   maskNumbers: boolean;
   holdings: FxHolding[];
   fxReferenceRates: Partial<Record<AccCurrency, number>>;
-  onNavigate: (screen: AccScreen) => void;
+  /** 列表筛选 / 排序：状态由 FinanceApp 持有，进出详情不丢 */
+  filter: PlanListFilter;
+  sortKey: PlanSortKey;
+  onFilterChange: (filter: PlanListFilter) => void;
+  onSortChange: (sortKey: PlanSortKey) => void;
+  onOpenPlan: (planId: string) => void;
   onBack: () => void;
   onEditPlan: (plan: AccumulationPlan) => void;
   onOpenTrade: (planId: string, trade?: AccumulationTrade) => void;
@@ -37,7 +42,9 @@ interface AccumulationModuleProps {
 
 /**
  * 建仓视图容器：列表 / 详情。
- * 筛选与排序状态放在这一层——从详情返回列表时不丢用户刚选的过滤条件。
+ *
+ * 外壳（返回工具条、页面宽度、滚动位置）与表单二级页共用 FormPage，
+ * 由 FinanceApp 的同一个栈驱动；这里只把当前 screen 映射到具体页面。
  */
 export function AccumulationModule({
   store,
@@ -45,23 +52,23 @@ export function AccumulationModule({
   maskNumbers,
   holdings,
   fxReferenceRates,
-  onNavigate,
+  filter,
+  sortKey,
+  onFilterChange,
+  onSortChange,
+  onOpenPlan,
   onBack,
   onEditPlan,
   onOpenTrade,
   onCreate,
 }: AccumulationModuleProps) {
   const { plans, brokenPlans } = useAccumulationData(store);
-  const [filter, setFilter] = useState<PlanListFilter>({
-    market: "all",
-    assetType: "all",
-    status: "all",
-  });
-  const [sortKey, setSortKey] = useState<PlanSortKey>("nextTrigger");
 
   const rows = sortPlanRows(
     filterPlanRows(
-      plans.map((plan) => toListRow(plan, resolveFxRate(plan, holdings, fxReferenceRates))),
+      plans.map((plan) =>
+        toListRow(plan, resolveFxRate(plan, holdings, fxReferenceRates)),
+      ),
       filter,
     ),
     sortKey,
@@ -82,27 +89,29 @@ export function AccumulationModule({
       );
     }
     return (
-      <AccumulationDetail
-        store={store}
-        plan={plan}
-        maskNumbers={maskNumbers}
-        onEditPlan={onEditPlan}
-        onOpenTrade={onOpenTrade}
-        onBack={() => onNavigate({ kind: "list" })}
-      />
+      <div className="finance-acc-module">
+        <AccumulationDetail
+          store={store}
+          plan={plan}
+          maskNumbers={maskNumbers}
+          onEditPlan={onEditPlan}
+          onOpenTrade={onOpenTrade}
+          onBack={onBack}
+        />
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="finance-acc-module">
       <AccumulationList
         rows={rows}
         filter={filter}
         sortKey={sortKey}
         maskNumbers={maskNumbers}
-        onFilterChange={(patch) => setFilter((prev) => ({ ...prev, ...patch }))}
-        onSortChange={setSortKey}
-        onOpenPlan={(planId) => onNavigate({ kind: "detail", planId })}
+        onFilterChange={(patch) => onFilterChange({ ...filter, ...patch })}
+        onSortChange={onSortChange}
+        onOpenPlan={onOpenPlan}
         onCreate={onCreate}
         onBack={onBack}
       />
@@ -127,6 +136,6 @@ export function AccumulationModule({
           </ul>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

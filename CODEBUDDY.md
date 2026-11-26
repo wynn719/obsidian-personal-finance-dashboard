@@ -88,8 +88,8 @@ Number masking: `maskNumbers` boolean toggles all financial values to `"***"`.
 ### Form Layer — `src/react/forms/`
 
 All create/edit forms are described by one `FinanceFormSpec` union (`form-registry.tsx`) and rendered by one factory (`renderFinanceForm`). There is no Modal presentation anymore:
-- The form is wrapped in `FormPage` (back toolbar + white form card) and pushed onto `FinanceApp`'s `formStack`, mirroring the accumulation module's list/detail view stack.
-- `Esc` pops one level: form → previous page; accumulation detail → list → workbench.
+- The form is wrapped in `FormPage` (back toolbar + white form card) and pushed onto `FinanceApp`'s `pageStack`. The accumulation list / detail screens are entries of the same stack (`{kind:"acc"}`) and use `FormPage`'s `bare` variant (no white card, no desktop max-width), so forms and drill-downs share one shell, one scroll restore and one Esc behaviour. The accumulation list's filter / sort state lives outside the stack so it survives the detail round trip.
+- `Esc` pops one level: detail → list → workbench, or form → previous page.
 - Command-palette entries call `FinanceDashboardView.openForm(spec)`, which reuses/creates the dashboard leaf and feeds the same stack (with a pending-spec queue if React has not mounted yet).
 
 `FinanceFormSpec` covers snapshots (month categories), cash flow (income/expense categories), dividends (stock-name datalist), holdings (single holding / holdings table), and accumulation plans/trades. The holding form also captures an optional per-share diluted `costPrice` in the native currency (may be ≤ 0), used by the workbench holdings tracker. Forms validate input, call the corresponding store method, and show `Notice` on success.
@@ -139,4 +139,4 @@ Design system with CSS custom properties (`--fd-*`). Supports light/dark themes 
 - **持久化**：`store.ts` 的 `AccumulationStore` 只用 `vault.adapter`（`exists/read/write/process/mkdir/list/rename/remove/trashSystem`），带按计划的写队列 + 内容 hash 自触发抑制；解析失败的文件只标记不写回。
 - **金额**：一律整数「分」（`Cents`），只在 `toCents` 与写盘两个边界取整。不要复用 `utils.formatCurrency`（它带千位分隔符）。
 - **阶段状态**：派生态。文件里只存 `skippedAt` / `voidedAt` / `confirmedAt`，`pending/triggered/partial/completed` 由成交 + 现价推导。
-- **UI 入口**：工作台的 `AccumulationCard`，点进后整块面板切到 `AccumulationModule` 的 `list` / `detail` 视图栈。全端的增改表单也走同一套下钻：`FinanceApp` 维护 `formStack`，`FormPage` 提供返回工具条；命令面板通过 `FinanceDashboardView.openForm(spec)` 进入同一栈。`Esc` 统一弹栈（表单 → 上一页；建仓详情 → 列表 → 工作台）。
+- **UI 入口**：工作台的 `AccumulationCard`。建仓列表 / 详情不是独立的视图机，而是 `FinanceApp` 二级页栈（`pageStack`）里的一层（`{kind:"acc", screen}`），与所有增改表单同一套 `FormPage` 外壳、同一套 scrollTop 还原与 `Esc` 弹栈；命令面板通过 `FinanceDashboardView.openForm(spec)` 进入同一栈。列表筛选 / 排序状态放在栈外的 `FinanceApp`，进出详情不丢。`FormPage` 的 `bare` 变体给自带卡片的页面用（建仓两页：不套白底卡、桌面不限宽）。

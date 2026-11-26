@@ -35,6 +35,7 @@ import { CashFlowDetailsTable } from "./components/cash-flow-details";
 import { RecurringExpensesSection } from "./components/recurring-expenses";
 import { AccumulationCard } from "./components/accumulation/accumulation-card";
 import { AccumulationModule, type AccScreen } from "./components/accumulation/accumulation-module";
+import type { PlanListFilter, PlanSortKey } from "../accumulation/types";
 import { FormPage } from "./forms/form-page";
 import {
   financeFormTitle,
@@ -68,6 +69,20 @@ function ChartContainer({
 }
 
 type FinanceTab = "home" | "workbench" | "assets";
+
+/**
+ * 二级页栈的一层：表单，或建仓的列表 / 详情。
+ *
+ * 两者共用同一个栈、同一套 FormPage 外壳与滚动还原，Esc / 返回按钮
+ * 一律弹栈 —— 不再为建仓另开一套 list/detail 状态机。
+ */
+type FinancePage = FinanceFormSpec | { kind: "acc"; screen: AccScreen };
+
+function isAccPage(
+  page: FinancePage,
+): page is { kind: "acc"; screen: AccScreen } {
+  return page.kind === "acc";
+}
 
 const TAB_STORAGE_KEY = "finance-dashboard:active-tab";
 
@@ -115,15 +130,20 @@ function FinanceAppContent({
   const { range } = period;
   const [maskNumbers, setMaskNumbers] = useState(false);
   const [tab, setTab] = useState<FinanceTab>(readStoredTab);
-  // 工作台内的视图栈：null = 市场信号瀑布流；否则是建仓视图（list / detail）
-  const [accScreen, setAccScreen] = useState<AccScreen | null>(null);
-  // 表单二级页栈：只增删不改写，返回即弹栈，底层页面状态因此原样保留
-  const [formStack, setFormStack] = useState<FinanceFormSpec[]>([]);
+  // 二级页栈：只增删不改写，返回即弹栈，底层页面状态因此原样保留
+  const [pageStack, setPageStack] = useState<FinancePage[]>([]);
+  // 建仓列表的筛选 / 排序放在栈外：进详情、换 tab 都不丢
+  const [accFilter, setAccFilter] = useState<PlanListFilter>({
+    market: "all",
+    assetType: "all",
+    status: "all",
+  });
+  const [accSortKey, setAccSortKey] = useState<PlanSortKey>("nextTrigger");
   const { refreshing, refreshQuotes } = useQuoteRefresh(store);
   // 每一层二级页进入时的 scrollTop；弹栈时逐层还原（持仓管理 → 单条编辑也适用）
   const scrollStackRef = useRef<number[]>([]);
   const scrollRestoreRef = useRef<number | null>(null);
-  const prevFormLenRef = useRef(0);
+  const prevStackLenRef = useRef(0);
   // 大屏右侧滚动容器；表单页自己的滚动容器
   const mainScrollRef = useRef<HTMLDivElement>(null);
   const formScrollRef = useRef<HTMLDivElement>(null);
@@ -137,29 +157,35 @@ function FinanceAppContent({
     return container;
   }, [container, isRail]);
 
-  // 全端统一的表单入口：不再按 mobile / desktop 分流。
+  // 全端统一的二层页入口：不再按 mobile / desktop 分流。
   // 关键：scrollTop 必须在 setState 之前同步取。等 React 提交后再读，
-  // 仪表盘已被二级页替换、容器高度变小，浏览器早就把 scrollTop 夹成 0 了。
-  const requestForm = useCallback(
-    (spec: FinanceFormSpec) => {
-      scrollStackRef.current.push(getActiveScroller().scrollTop);
-      setFormStack((prev) => [...prev, spec]);
+  // 页面已被二级页替换、容器高度变小，浏览器早就把 scrollTop 夹成 0 了。
+  const pushPage = useCallback(
+    (page: FinancePage, scrollTop?: number) => {
+      scrollStackRef.current.push(scrollTop ?? getActiveScroller().scrollTop);
+      setPageStack((prev) => [...prev, page]);
     },
     [getActiveScroller],
   );
 
-  const closeForm = useCallback(() => {
+  /** 命令面板等外部入口送进来的表单：与页面内入口压同一个栈 */
+  const requestForm = useCallback(
+    (spec: FinanceFormSpec) => pushPage(spec),
+    [pushPage],
+  );
+
+  const closePage = useCallback(() => {
     const top = scrollStackRef.current.pop();
     if (top !== undefined) scrollRestoreRef.current = top;
-    setFormStack((prev) => prev.slice(0, -1));
+    setPageStack((prev) => prev.slice(0, -1));
   }, []);
 
   // 进场滚到顶；弹栈后在绘制前恢复上一层的位置。
   // 用 layout effect 避免先闪一下顶部再跳回去。
   useLayoutEffect(() => {
-    const len = formStack.length;
-    const prevLen = prevFormLenRef.current;
-    prevFormLenRef.current = len;
+    const len = pageStack.length;
+    const prevLen = prevStackLenRef.current;
+    prevStackLenRef.current = len;
 
     if (len > prevLen) {
       container.scrollTop = 0;
@@ -177,7 +203,7 @@ function FinanceAppContent({
     // 图表 / masonry 可能在下一次绘制后才把高度补全；如果第一次被夹住，
     // 下一帧再补一次（deps 变化时 cleanup 会取消，不会跟新页面抢滚动）。
     const raf = window.requestAnimationFrame(() => {
-      if (prevFormLenRef.current !== len) return;
+      if (prevStackLenRef.current !== len) return;
       if (
         Math.abs(scroller.scrollTop - top) > 1 &&
         scroller.scrollHeight - scroller.clientHeight >= top
@@ -186,7 +212,7 @@ function FinanceAppContent({
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [container, formStack.length, getActiveScroller]);
+  }, [container, pageStack.length, getActiveScroller]);
 
   // 命令面板等外部入口通过 ItemView 注入的 handler 进入同一个栈
   useEffect(() => {
@@ -343,13 +369,17 @@ function FinanceAppContent({
     await store.deleteCashFlow(id);
   };
 
-  const activeForm = formStack[formStack.length - 1] ?? null;
-  // 建仓视图只在工作台可见；切到资产配置时不应被 Esc 关掉看不见的详情页
-  const visibleAccScreen = tab === "workbench" ? accScreen : null;
+  /** 卡片直接点某条计划：先垫一层列表，返回时落在列表（沿用原下钻路径） */
+  const openAccPlanFromCard = (planId: string) => {
+    pushPage({ kind: "acc", screen: { kind: "list" } });
+    pushPage({ kind: "acc", screen: { kind: "detail", planId } }, 0);
+  };
 
-  // Esc 统一返回：表单弹栈；建仓详情 → 列表 → 工作台
+  const activePage = pageStack[pageStack.length - 1] ?? null;
+
+  // Esc 统一返回：二级页一律弹一栈（建仓详情 → 列表 → 工作台就是连弹两栈）
   useEffect(() => {
-    if (!activeForm && !visibleAccScreen) return;
+    if (!activePage) return;
 
     const doc = container.ownerDocument;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -365,22 +395,13 @@ function FinanceAppContent({
 
       event.preventDefault();
       event.stopPropagation();
-
-      if (activeForm) {
-        closeForm();
-        return;
-      }
-      if (visibleAccScreen?.kind === "detail") {
-        setAccScreen({ kind: "list" });
-        return;
-      }
-      setAccScreen(null);
+      closePage();
     };
 
     // 捕获阶段监听：Obsidian 自己也监听 Esc（用于聚焦叶子），需要先一步拿到
     doc.addEventListener("keydown", onKeyDown, true);
     return () => doc.removeEventListener("keydown", onKeyDown, true);
-  }, [activeForm, visibleAccScreen, closeForm, container]);
+  }, [activePage, closePage, container]);
 
   const tabItems = [
     { key: "home", label: t("tab.home"), icon: "home" },
@@ -388,18 +409,44 @@ function FinanceAppContent({
     { key: "assets", label: t("tab.assets"), icon: "pie-chart" },
   ];
 
-  // 二级页打开时整页让给表单：返回工具条就是这一页的导航，避免误切 tab。
-  // 大屏下外层是固定高度的滚动容器，表单长页在右侧容器内滚动。
-  if (activeForm) {
+  // 二级页打开时整页让给这一层：返回工具条就是这一页的导航，避免误切 tab。
+  // 大屏下外层是固定高度的滚动容器，长页在右侧容器内滚动。
+  // 表单与建仓列表 / 详情走同一个分支，外壳统一由 FormPage 提供。
+  if (activePage) {
     return (
       <div
         key="finance-page-scroll"
         className="finance-page-scroll"
         ref={formScrollRef}
       >
-        <FormPage title={financeFormTitle(activeForm)} onBack={closeForm}>
-          {renderFinanceForm(activeForm, formDeps, closeForm)}
-        </FormPage>
+        {isAccPage(activePage) ? (
+          <AccumulationModule
+            store={accumulationStore}
+            screen={activePage.screen}
+            maskNumbers={maskNumbers}
+            holdings={holdings}
+            fxReferenceRates={settings.fxReferenceRates}
+            filter={accFilter}
+            sortKey={accSortKey}
+            onFilterChange={setAccFilter}
+            onSortChange={setAccSortKey}
+            onOpenPlan={(planId) =>
+              pushPage({ kind: "acc", screen: { kind: "detail", planId } })
+            }
+            onBack={closePage}
+            onEditPlan={(plan) =>
+              requestForm({ kind: "accumulation-plan", plan })
+            }
+            onOpenTrade={(planId, trade) =>
+              requestForm({ kind: "accumulation-trade", planId, trade })
+            }
+            onCreate={() => requestForm({ kind: "accumulation-plan" })}
+          />
+        ) : (
+          <FormPage title={financeFormTitle(activePage)} onBack={closePage}>
+            {renderFinanceForm(activePage, formDeps, closePage)}
+          </FormPage>
+        )}
       </div>
     );
   }
@@ -506,7 +553,7 @@ function FinanceAppContent({
         {/* 工作台：红利低波信号 + 美股溢价监控置顶（打开工作台先看两个监控），
             其后是建仓卡 + 持仓跟踪 + 高股息。顺序即瀑布流顺序，改这里即可换位。
             常驻挂载、靠 CSS 隐藏 —— 切回时不丢各卡的筛选/展开状态。
-            点建仓卡进入建仓视图时，整块面板换成视图栈（list / detail），左上角返回。 */}
+            点建仓卡进入的是二级页栈的一层，和其它下钻页面同一套外壳与返回。 */}
         <div
           className="finance-tab-panel"
           role="tabpanel"
@@ -514,48 +561,27 @@ function FinanceAppContent({
           aria-labelledby={tabDomId(tabIdPrefix, "workbench")}
           data-active={tab === "workbench"}
         >
-          <div className="finance-tab-panel" data-active={accScreen === null}>
-            <Masonry maxCols={3}>
-              <IndexSignalSection store={store} />
-              <EtfPremiumSection store={store} />
-              <AccumulationCard
-                store={accumulationStore}
-                maskNumbers={maskNumbers}
-                holdings={holdings}
-                fxReferenceRates={settings.fxReferenceRates}
-                onOpenAll={() => setAccScreen({ kind: "list" })}
-                onOpenPlan={(planId) => setAccScreen({ kind: "detail", planId })}
-                onCreate={() => requestForm({ kind: "accumulation-plan" })}
-              />
-              <HoldingTrackerSection
-                store={store}
-                maskNumbers={maskNumbers}
-                onEditHoldings={() => requestForm({ kind: "holdings" })}
-              />
-              <DividendYieldSection store={store} maskNumbers={maskNumbers} />
-            </Masonry>
-          </div>
-
-          {/* 建仓视图覆盖整个工作台面板：信号卡只被隐藏、不卸载，
-              返回时筛选/展开状态还在。无 Chart.js，不必担心 0 宽画布。 */}
-          {tab === "workbench" && accScreen !== null ? (
-            <AccumulationModule
+          <Masonry maxCols={3}>
+            <IndexSignalSection store={store} />
+            <EtfPremiumSection store={store} />
+            <AccumulationCard
               store={accumulationStore}
-              screen={accScreen}
               maskNumbers={maskNumbers}
               holdings={holdings}
               fxReferenceRates={settings.fxReferenceRates}
-              onNavigate={setAccScreen}
-              onBack={() => setAccScreen(null)}
-              onEditPlan={(plan) =>
-                requestForm({ kind: "accumulation-plan", plan })
+              onOpenAll={() =>
+                pushPage({ kind: "acc", screen: { kind: "list" } })
               }
-              onOpenTrade={(planId, trade) =>
-                requestForm({ kind: "accumulation-trade", planId, trade })
-              }
+              onOpenPlan={openAccPlanFromCard}
               onCreate={() => requestForm({ kind: "accumulation-plan" })}
             />
-          ) : null}
+            <HoldingTrackerSection
+              store={store}
+              maskNumbers={maskNumbers}
+              onEditHoldings={() => requestForm({ kind: "holdings" })}
+            />
+            <DividendYieldSection store={store} maskNumbers={maskNumbers} />
+          </Masonry>
         </div>
 
         {/* 资产配置：条件渲染而非隐藏 —— 三张 Chart 在 display:none 容器里会以

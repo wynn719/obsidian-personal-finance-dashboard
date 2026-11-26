@@ -231,7 +231,7 @@ export interface TargetAllocation {
 
 export interface FinanceSettings {
   /** Display language */
-  locale: import("./i18n").Locale;
+  locale: import("../i18n").Locale;
   /** Path to the folder that stores yearly Markdown data files (relative to vault root) */
   dataFolderPath: string;
   /** Full path to the standalone Markdown file storing non-yearly data (relative to vault root, includes file name) */

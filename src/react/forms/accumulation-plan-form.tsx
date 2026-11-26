@@ -16,9 +16,9 @@ import type {
 } from "../../accumulation/types";
 import type { AccumulationStore } from "../../accumulation/store";
 import { t } from "../../i18n";
-import { fetchQuoteName, resolveSymbol } from "../../quote-service";
-import { getCurrentDate } from "../../utils";
-import { Icon } from "../icon";
+import { fetchQuoteName, resolveSymbol } from "../../services/quote-service";
+import { getCurrentDate } from "../../shared/dates";
+import { Icon } from "../infra/icon";
 
 interface AccumulationPlanFormProps {
   store: AccumulationStore;
@@ -63,7 +63,7 @@ function marketFromSymbol(symbol: string): AccMarket | null {
  * 场外基金代码查不到行情，压根走不到这里。能查到行情的 6 位码一定是
  * 场内标的，段位表可信。港美股无法从代码区分股票/ETF，返回 null 不猜。
  *
- * 段位依据见 `src/market-code.ts` 的注释。
+ * 段位依据见 `src/domain/market-code.ts` 的注释。
  */
 function assetTypeFromSymbol(symbol: string): AccAssetType | null {
   const s = symbol.trim().toUpperCase();

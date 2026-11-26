@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Notice } from "obsidian";
-import { CashFlowRecord, CashFlowType, FinanceSettings } from "../../models";
-import { generateId, getCurrentDate } from "../../utils";
-import { DataStore } from "../../data-store";
+import type { CashFlowType, CashFlowRecord, FinanceSettings } from "../../domain/models";
+import { getCurrentDate } from "../../shared/dates";
+import { saveCashFlow } from "../../use-cases/cash-flow";
 import { t } from "../../i18n";
-import type { CashFlowFormProps } from "../types";
+import { runCommand } from "../command-feedback";
+import type { DataStore } from "../../storage/finance-repository";
 
 export function CashFlowForm({
   store,
@@ -35,41 +35,17 @@ export function CashFlowForm({
   };
 
   const handleSubmit = async () => {
-    if (!date) {
-      new Notice(t("modal.cashFlow.invalidDate"));
-      return;
-    }
-    const amountNum = parseFloat(amount);
-    if (!amount || isNaN(amountNum) || amountNum <= 0) {
-      new Notice(t("modal.cashFlow.invalidAmount"));
-      return;
-    }
-    if (!category) {
-      new Notice(t("modal.cashFlow.invalidCategory"));
-      return;
-    }
-
-    const record: CashFlowRecord = {
-      id: existingRecord?.id ?? generateId(),
-      type,
-      date,
-      amount: amountNum,
-      category,
-      note: note || undefined,
-    };
-
-    if (existingRecord) {
-      await store.updateCashFlow(record);
-    } else {
-      await store.addCashFlow(record);
-    }
-
-    new Notice(
-      type === "income"
-        ? t("modal.cashFlow.savedIncome")
-        : t("modal.cashFlow.savedExpense"),
+    const saved = await runCommand(
+      saveCashFlow(store, {
+        existing: existingRecord,
+        type,
+        date,
+        amount,
+        category,
+        note,
+      }),
     );
-    onClose();
+    if (saved) onClose();
   };
 
   return (
@@ -141,4 +117,14 @@ export function CashFlowForm({
       </button>
     </div>
   );
+}
+
+export interface CashFlowFormProps {
+  store: DataStore;
+  settings: FinanceSettings;
+  defaultType: CashFlowRecord["type"];
+  existingRecord?: CashFlowRecord;
+  /** Default date for a new record (the selected period's end) */
+  defaultDate?: string;
+  onClose: () => void;
 }

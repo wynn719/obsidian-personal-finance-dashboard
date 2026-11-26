@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { Notice } from "obsidian";
-import { AssetSnapshot, CategoryAmount, FinanceSettings } from "../../models";
-import { generateId, getCurrentMonth } from "../../utils";
-import { DataStore } from "../../data-store";
+import { getCurrentMonth } from "../../shared/dates";
+import {
+  saveSnapshot,
+  validateSnapshotInput,
+} from "../../use-cases/snapshot";
 import { t } from "../../i18n";
-import type { AssetSnapshotFormProps } from "../types";
+import { runCommand, showMessage } from "../command-feedback";
+import type { DataStore } from "../../storage/finance-repository";
+import type { FinanceSettings, AssetSnapshot } from "../../domain/models";
 
 interface CatData {
   amount: string;
@@ -46,46 +49,30 @@ export function AssetSnapshotForm({
   };
 
   const handleSubmit = async () => {
-    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
-      new Notice(t("modal.snapshot.invalidMonth"));
+    const input = {
+      existing: existingSnapshot,
+      month,
+      note,
+      categories: settings.assetCategories.map((cat) => ({
+        category: cat,
+        amount: categoryAmounts[cat].amount,
+        details: categoryAmounts[cat].details,
+      })),
+    };
+
+    // Field errors win over the overwrite prompt — same order as before.
+    const invalid = validateSnapshotInput(input);
+    if (invalid) {
+      showMessage(invalid);
       return;
     }
 
-    const categories: CategoryAmount[] = [];
-    let totalAssets = 0;
-    for (const cat of settings.assetCategories) {
-      const data = categoryAmounts[cat];
-      const amount = data.amount ? parseFloat(data.amount) : 0;
-      if (data.amount && (isNaN(amount) || amount < 0)) {
-        new Notice(t("modal.snapshot.invalidAmount", { category: cat }));
-        return;
-      }
-      categories.push({
-        category: cat,
-        amount,
-        details: data.details || undefined,
-      });
-      totalAssets += amount;
+    // Overwriting an existing month is a UI confirmation, so it stays here.
+    if (!existingSnapshot && store.getSnapshotByMonth(month)) {
+      if (!confirm(t("modal.snapshot.overwriteConfirm", { month }))) return;
     }
 
-    if (!existingSnapshot) {
-      const existing = store.getSnapshotByMonth(month);
-      if (existing) {
-        if (!confirm(t("modal.snapshot.overwriteConfirm", { month }))) return;
-      }
-    }
-
-    const snapshot: AssetSnapshot = {
-      id: existingSnapshot?.id ?? generateId(),
-      month,
-      categories,
-      totalAssets,
-      note: note || undefined,
-    };
-
-    await store.addOrUpdateSnapshot(snapshot);
-    new Notice(t("modal.snapshot.saved", { month }));
-    onClose();
+    if (await runCommand(saveSnapshot(store, input))) onClose();
   };
 
   return (
@@ -145,4 +132,13 @@ export function AssetSnapshotForm({
       </button>
     </div>
   );
+}
+
+export interface AssetSnapshotFormProps {
+  store: DataStore;
+  settings: FinanceSettings;
+  existingSnapshot?: AssetSnapshot;
+  /** Default month for a new snapshot (the selected period's end) */
+  defaultMonth?: string;
+  onClose: () => void;
 }

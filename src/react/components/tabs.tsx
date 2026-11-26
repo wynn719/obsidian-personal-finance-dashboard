@@ -1,7 +1,6 @@
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import { handleTabListKeyDown, tabDomId, tabPanelDomId } from "../tab-a11y";
-import type { TabsProps } from "../types";
+import { Icon } from "../infra/icon";
+import { handleTabListKeyDown, tabDomId, tabPanelDomId } from "../infra/tab-a11y";
 
 /**
  * 页面级 top bar（仅 mobile）。compact / full 的左侧图标栏是另一个组件
@@ -61,4 +60,18 @@ export function Tabs({ value, onChange, items, idPrefix }: TabsProps) {
       })}
     </div>
   );
+}
+
+export interface TabItem {
+  key: string;
+  label: string;
+  icon?: string;
+}
+
+export interface TabsProps {
+  value: string;
+  onChange: (value: string) => void;
+  items: TabItem[];
+  /** 每个仪表盘实例的唯一前缀，保证多叶子打开时 tab / panel id 不冲突 */
+  idPrefix: string;
 }

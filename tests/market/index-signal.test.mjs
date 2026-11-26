@@ -5,6 +5,7 @@ const svc = await import(process.env.MARKET_BUNDLE);
 const {
   classifyZone,
   computeIndexSignal,
+  createIndexSignalCache,
   mergeLiveQuote,
   parseIndexHistory,
   parseLiveQuote,
@@ -299,4 +300,22 @@ test("live quote shifts the MA250 window like the official close would", () => {
   assert.equal(signal.deviation, expectedDev);
   assert.equal(signal.live, true);
   assert.equal(signal.changePercent, -1.07);
+});
+
+test("index-signal caches are independent instances with an injectable clock", () => {
+  let now = 1000;
+  const a = createIndexSignalCache(() => now);
+  const b = createIndexSignalCache(() => now);
+
+  assert.deepEqual(
+    [a.history, a.xueqiuToken, a.xueqiuHomeReady, a.xueqiuTokenFailedAt],
+    [null, null, false, 0],
+  );
+
+  a.history = { indexName: "x", points: [], fetchedAt: 1 };
+  assert.equal(b.history, null);
+
+  now = 2000;
+  assert.equal(a.now(), 2000);
+  assert.equal(b.now(), 2000);
 });

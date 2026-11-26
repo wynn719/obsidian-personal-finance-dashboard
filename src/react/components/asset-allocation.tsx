@@ -1,9 +1,8 @@
-import { formatCurrencyCompact, formatPercent } from "../../utils";
+import { formatCurrencyCompact, formatPercent } from "../../shared/format";
 import { t } from "../../i18n";
-import { CardHeader } from "./card-header";
-import { DataTable, type Column } from "./data-table";
-import type { AllocationRow } from "../../calculator";
-import type { AssetAllocationTableProps } from "../types";
+import { CardHeader } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
+import type { AllocationRow } from "../../domain/calculator";
 
 export function AssetAllocationTable({
   rows,
@@ -118,4 +117,10 @@ export function AssetAllocationTable({
       />
     </div>
   );
+}
+
+export interface AssetAllocationTableProps {
+  rows: AllocationRow[];
+  asOfMonth: string | null;
+  maskNumbers: boolean;
 }

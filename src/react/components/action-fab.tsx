@@ -6,8 +6,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import type { DashboardAction, MobileActionFabProps } from "../types";
+import { Icon } from "../infra/icon";
+import type { DashboardAction } from "./header";
 
 /**
  * 移动端右下角悬浮操作按钮（speed dial）。
@@ -170,4 +170,9 @@ export function MobileActionFab({ actions }: MobileActionFabProps) {
       ) : null}
     </>
   );
+}
+
+/** 移动端右下角悬浮操作按钮（点开展开快捷操作） */
+export interface MobileActionFabProps {
+  actions: DashboardAction[];
 }

@@ -1,6 +1,6 @@
-import { formatCurrencyCompact, formatChange, formatPercent } from "../../utils";
+import { formatCurrencyCompact, formatChange, formatPercent } from "../../shared/format";
 import { t } from "../../i18n";
-import type { MetricCardsProps } from "../types";
+import type { PeriodDashboardMetrics } from "../../domain/calculator";
 
 /** 把 "463.36万" 拆成数值与单位，供 hero 卡分级排版（单位降为小号后缀） */
 function splitCompact(value: string): { num: string; unit: string } {
@@ -94,4 +94,9 @@ export function PeriodMetricsCard({ metrics, maskNumbers }: MetricCardsProps) {
       </div>
     </div>
   );
+}
+
+export interface MetricCardsProps {
+  metrics: PeriodDashboardMetrics;
+  maskNumbers: boolean;
 }

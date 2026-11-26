@@ -1,10 +1,10 @@
-import { formatCurrencyCompact } from "../../utils";
+import { formatCurrencyCompact } from "../../shared/format";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import { CardChip, CardHeader, CardIconButton } from "./card-header";
-import { DataTable, type Column } from "./data-table";
-import type { RecurringRow, RecurringStatus } from "../../recurring";
-import type { RecurringExpenseSectionProps } from "../types";
+import { Icon } from "../infra/icon";
+import { CardChip, CardHeader, CardIconButton } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
+import type { RecurringRow, RecurringStatus } from "../../domain/recurring";
+import type { RecurringExpense } from "../../domain/models";
 
 /**
  * 经常性支出卡片：列出规则，并按当前统计周期展开每次扣款。
@@ -162,4 +162,14 @@ export function RecurringExpensesSection({
       ) : null}
     </div>
   );
+}
+
+export interface RecurringExpenseSectionProps {
+  rows: RecurringRow[];
+  /** Sum of the expanded charges inside the selected period */
+  periodTotal: number;
+  maskNumbers: boolean;
+  onAdd: () => void;
+  onEdit: (rule: RecurringExpense) => void;
+  onDelete: (id: string) => Promise<void>;
 }

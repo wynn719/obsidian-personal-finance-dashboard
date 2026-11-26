@@ -1,10 +1,9 @@
-import { formatCurrencyCompact, formatPercent } from "../../utils";
+import { formatCurrencyCompact, formatPercent } from "../../shared/format";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import { CardHeader } from "./card-header";
-import { DataTable, type Column } from "./data-table";
-import type { MonthlyOverviewRow } from "../../calculator";
-import type { MonthlyOverviewTableProps } from "../types";
+import { Icon } from "../infra/icon";
+import { CardHeader } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
+import type { MonthlyOverviewRow } from "../../domain/calculator";
 
 export function MonthlyOverviewTable({
   rows,
@@ -122,4 +121,12 @@ export function MonthlyOverviewTable({
       />
     </div>
   );
+}
+
+export interface MonthlyOverviewTableProps {
+  rows: MonthlyOverviewRow[];
+  allCategories: string[];
+  maskNumbers: boolean;
+  onEditMonth: (month: string) => void;
+  onDeleteMonth: (month: string) => Promise<void>;
 }

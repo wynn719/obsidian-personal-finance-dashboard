@@ -5,7 +5,7 @@ import { formatCents, parseMoneyToCents, parseNumber } from "../../accumulation/
 import { newTradeId, type AccumulationStore } from "../../accumulation/store";
 import type { AccumulationTrade, TradeSide } from "../../accumulation/types";
 import { t } from "../../i18n";
-import { getCurrentDate } from "../../utils";
+import { getCurrentDate } from "../../shared/dates";
 
 interface AccumulationTradeFormProps {
   store: AccumulationStore;

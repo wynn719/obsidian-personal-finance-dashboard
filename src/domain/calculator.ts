@@ -1,13 +1,26 @@
-import { DataStore } from "./data-store";
-import { FinanceSettings, TargetAllocation } from "./models";
+import type { FinanceReader } from "./finance-reader";
+import {
+  holdingDisplayValue,
+  holdingMarketValue,
+} from "./valuation";
+import {
+  FinanceSettings,
+  TargetAllocation,
+  type AssetSnapshot,
+  type CashFlowRecord,
+  type HoldingCurrency,
+  type StockHolding,
+} from "./models";
 import {
   listMonths,
   normalizeRange,
   type MonthRange,
 } from "./period";
 import {
+  buildRecurringRows,
   recurringExpenseForMonth,
   recurringExpenseTotal,
+  type RecurringRow,
 } from "./recurring";
 
 // ============================================================
@@ -68,14 +81,44 @@ export interface DividendSummaryRow {
   total: number;
 }
 
+/** One holding with its position value and portfolio weight. */
+export interface HoldingValueRow {
+  holding: StockHolding;
+  /** Market value in `displayCurrency`, rounded to cents */
+  value: number;
+  /** Portfolio share in percent (from the unrounded value); null when total is 0 */
+  weight: number | null;
+}
+
+export interface HoldingsView {
+  displayCurrency: HoldingCurrency;
+  rows: HoldingValueRow[];
+  total: number;
+}
+
+export interface RecurringView {
+  rows: RecurringRow[];
+  /** Sum of the charges expanded inside the selected period */
+  periodTotal: number;
+}
+
+export interface HomeView {
+  /** Month used for the point-in-time cards (latest snapshot, else the fallback) */
+  month: string;
+  /** Latest snapshot itself (for the category pie chart); undefined when empty */
+  snapshot: AssetSnapshot | undefined;
+  metrics: PeriodDashboardMetrics;
+  allocation: AllocationRow[];
+}
+
 // ============================================================
 // Calculator
 // ============================================================
 
 export class FinanceCalculator {
-  private store: DataStore;
+  private store: FinanceReader;
 
-  constructor(store: DataStore) {
+  constructor(store: FinanceReader) {
     this.store = store;
   }
 
@@ -305,6 +348,76 @@ export class FinanceCalculator {
     });
 
     return { rows, grandTotal };
+  }
+
+  // ----------------------------------------------------------
+  // View models — the UI renders these, it does not derive them
+  // ----------------------------------------------------------
+
+  /**
+   * Holdings with market value + portfolio weight in one currency.
+   * Weights use the unrounded value while the total sums the rounded values,
+   * matching what the table has always displayed.
+   */
+  getHoldingsView(displayCurrency: HoldingCurrency = "CNY"): HoldingsView {
+    const rows: HoldingValueRow[] = this.store.getHoldings().map((holding) => ({
+      holding,
+      value: holdingMarketValue(holding, displayCurrency),
+      weight: null,
+    }));
+    const total = rows.reduce((sum, row) => sum + row.value, 0);
+
+    return {
+      displayCurrency,
+      total,
+      rows: rows.map((row) => ({
+        ...row,
+        weight:
+          total > 0
+            ? (holdingDisplayValue(row.holding, displayCurrency) / total) * 100
+            : null,
+      })),
+    };
+  }
+
+  /** Recurring rules expanded into the selected period. */
+  getRecurringView(range: MonthRange, today: string): RecurringView {
+    const rows = buildRecurringRows(
+      this.store.getRecurringExpenses(),
+      range,
+      today,
+    );
+    return {
+      rows,
+      periodTotal: rows.reduce((sum, row) => sum + row.periodTotal, 0),
+    };
+  }
+
+  /** Cash-flow records inside the period, newest first (the table order). */
+  getCashFlowRecordsForRange(range: MonthRange): CashFlowRecord[] {
+    return [...this.store.getCashFlowRecordsInRange(normalizeRange(range))].sort(
+      (a, b) => b.date.localeCompare(a.date),
+    );
+  }
+
+  /**
+   * Home tab: point-in-time data from the latest snapshot, deliberately
+   * independent of the period picker used by the assets tab.
+   */
+  getHomeView(targets: TargetAllocation[], fallbackMonth: string): HomeView {
+    const snapshots = this.store.getAllSnapshots();
+    const latest = snapshots[snapshots.length - 1];
+    const month = latest?.month ?? fallbackMonth;
+    const metrics = this.getPeriodMetrics({ start: month, end: month });
+
+    return {
+      month,
+      snapshot: latest,
+      metrics,
+      allocation: metrics.asOfMonth
+        ? this.getAllocationRows(metrics.asOfMonth, targets)
+        : [],
+    };
   }
 
   // ----------------------------------------------------------

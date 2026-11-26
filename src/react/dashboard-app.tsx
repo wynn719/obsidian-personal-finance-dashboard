@@ -7,16 +7,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useFinanceData } from "./use-finance-data";
+import { useFinanceData } from "./hooks/use-finance-data";
 import { useDashboardPeriod } from "./hooks/use-dashboard-period";
-import { Icon } from "./icon";
-import { CardHeader, CardIconButton } from "./components/card-header";
-import { PieChart, BarChart, TotalAssetsChart } from "./chart";
-import { HoldingsTreemapChart } from "./holdings-chart";
+import { Icon } from "./infra/icon";
+import { CardHeader, CardIconButton } from "./components/common/card-header";
+import { PieChart, BarChart, TotalAssetsChart } from "./infra/chart";
+import { HoldingsTreemapChart } from "./infra/holdings-chart";
 import { useQuoteRefresh } from "./hooks/use-quote-refresh";
-import { LayoutProvider, useLayout } from "./responsive";
-import { Masonry } from "./masonry";
-import { Header, HomeHeader } from "./components/header";
+import { LayoutProvider, useLayout } from "./infra/responsive";
+import { Masonry } from "./infra/masonry";
+import { Header, HomeHeader, DashboardAction } from "./components/header";
 import { MobileActionFab } from "./components/action-fab";
 import { SideNav } from "./components/side-nav";
 import { Tabs } from "./components/tabs";
@@ -44,12 +44,18 @@ import {
   type FinanceFormSpec,
 } from "./forms/form-registry";
 import { t } from "../i18n";
-import { tabDomId, tabPanelDomId } from "./tab-a11y";
-import { autoRefreshAll } from "../market-refresh";
-import { defaultDateInRange } from "../period";
-import { buildRecurringRows } from "../recurring";
-import { getCurrentDate } from "../utils";
-import type { DashboardAction, FinanceAppProps } from "./types";
+import { tabDomId, tabPanelDomId } from "./infra/tab-a11y";
+import { autoRefreshAll } from "../use-cases/refresh-market-data";
+import { deleteCashFlow } from "../use-cases/cash-flow";
+import { deleteMonth } from "../use-cases/month";
+import { deleteRecurringExpense } from "../use-cases/recurring-expense";
+import { runCommand } from "./command-feedback";
+import { defaultDateInRange } from "../domain/period";
+import { getCurrentDate } from "../shared/dates";
+import type { DataStore } from "../storage/finance-repository";
+import type { FinanceCalculator } from "../domain/calculator";
+import type { FinanceSettings } from "../domain/models";
+import type { AccumulationStore } from "../accumulation/store";
 
 function ChartContainer({
   icon,
@@ -223,11 +229,12 @@ function FinanceAppContent({
   const formDeps = useMemo<FinanceFormDeps>(
     () => ({
       store,
+      calculator,
       settings,
       accumulationStore,
       openForm: requestForm,
     }),
-    [store, settings, accumulationStore, requestForm],
+    [store, calculator, settings, accumulationStore, requestForm],
   );
 
   // 打开视图时把所有需要远程拉取的数据各拉一遍：
@@ -248,26 +255,16 @@ function FinanceAppContent({
     }
   };
 
-  // 派生数据（每次 store / 周期变化触发重渲染时重算）
-  // 资产配置 tab 只保留按区间汇总的指标；时点数据已迁到主页。
+  // 派生数据全部来自 FinanceCalculator：组件只消费结果，不再自己算。
   const metrics = calculator.getPeriodMetrics(range);
   const asOfMonth = metrics.asOfMonth;
 
   // 主页时点数据：全局最新快照，不跟随资产配置 tab 的周期。
-  const allSnapshots = store.getAllSnapshots();
-  const latestSnapshot = allSnapshots[allSnapshots.length - 1];
-  const homeMonth = latestSnapshot?.month ?? currentMonth;
-  const homeMetrics = calculator.getPeriodMetrics({
-    start: homeMonth,
-    end: homeMonth,
-  });
-  const homeAllocRows = homeMetrics.asOfMonth
-    ? calculator.getAllocationRows(
-        homeMetrics.asOfMonth,
-        settings.targetAllocations,
-      )
-    : [];
-  const homeDefaultMonth = latestSnapshot?.month ?? currentMonth;
+  const home = calculator.getHomeView(settings.targetAllocations, currentMonth);
+  const homeMonth = home.month;
+  const homeMetrics = home.metrics;
+  const homeAllocRows = home.allocation;
+  const homeDefaultMonth = home.month;
 
   const overviewRows = calculator.getMonthlyOverview(settings, range);
   const allCategories = calculator.getAllCategoriesForRange(range);
@@ -275,19 +272,10 @@ function FinanceAppContent({
   const totalAssetsData = calculator.getMonthlyTotalAssetsForRange(range);
   const { rows: dividendRows, grandTotal } =
     calculator.getDividendSummaryForRange(range);
-  const cashFlowRecords = [...store.getCashFlowRecordsInRange(range)].sort(
-    (a, b) => b.date.localeCompare(a.date),
-  );
+  const cashFlowRecords = calculator.getCashFlowRecordsForRange(range);
   // 经常性支出：规则存 Misc.md，这里按当前周期展开成每次扣款
-  const recurringRows = buildRecurringRows(
-    store.getRecurringExpenses(),
-    range,
-    getCurrentDate(),
-  );
-  const recurringPeriodTotal = recurringRows.reduce(
-    (sum, row) => sum + row.periodTotal,
-    0,
-  );
+  const { rows: recurringRows, periodTotal: recurringPeriodTotal } =
+    calculator.getRecurringView(range, getCurrentDate());
   const defaultPeriodDate = defaultDateInRange(range, getCurrentDate());
 
   // 页头 / FAB 共用同一份动作定义：桌面按现有顺序，移动端 FAB 把遮罩排到最后。
@@ -353,20 +341,19 @@ function FinanceAppContent({
     },
   ];
 
-  // 持仓数据（非年度，Misc.md）；Treemap 占比统一按人民币口径换算
-  const holdings = store.getHoldings();
-  const holdingsTotal = store.getTotalHoldingsAmount("CNY");
+  // 持仓数据（非年度，Misc.md）；市值与占比统一由 calculator 按人民币口径算好
+  const holdingsView = calculator.getHoldingsView("CNY");
+  const holdings = holdingsView.rows.map((row) => row.holding);
 
   const handleEditMonth = (month: string) => {
     const snap = store.getSnapshotByMonth(month);
     if (snap) requestForm({ kind: "snapshot", snapshot: snap });
   };
   const handleDeleteMonth = async (month: string) => {
-    await store.deleteSnapshot(month);
-    await store.deleteCashFlowByMonth(month);
+    await runCommand(deleteMonth(store, month));
   };
   const handleDeleteCashFlow = async (id: string) => {
-    await store.deleteCashFlow(id);
+    await runCommand(deleteCashFlow(store, id));
   };
 
   /** 卡片直接点某条计划：先垫一层列表，返回时落在列表（沿用原下钻路径） */
@@ -497,7 +484,7 @@ function FinanceAppContent({
                   title={t("chart.assetDistribution")}
                 >
                   <PieChart
-                    snapshot={latestSnapshot}
+                    snapshot={home.snapshot}
                     maskNumbers={maskNumbers}
                   />
                 </ChartContainer>
@@ -523,8 +510,7 @@ function FinanceAppContent({
                   />
                   {holdings.length > 0 ? (
                     <HoldingsTreemapChart
-                      holdings={holdings}
-                      total={holdingsTotal}
+                      view={holdingsView}
                       maskNumbers={maskNumbers}
                       onEditHolding={(holding) =>
                         requestForm({ kind: "holding", holding })
@@ -641,7 +627,9 @@ function FinanceAppContent({
               maskNumbers={maskNumbers}
               onAdd={() => requestForm({ kind: "recurring" })}
               onEdit={(rule) => requestForm({ kind: "recurring", rule })}
-              onDelete={(id) => store.deleteRecurringExpense(id)}
+              onDelete={async (id) => {
+                await runCommand(deleteRecurringExpense(store, id));
+              }}
             />
 
             <CashFlowDetailsTable
@@ -678,4 +666,21 @@ export function FinanceApp(props: FinanceAppProps) {
       <FinanceAppContent {...props} />
     </LayoutProvider>
   );
+}
+
+export interface FinanceAppProps {
+  /** 仪表盘根容器节点（Obsidian contentEl），供 LayoutProvider 测量并下发 data-layout。 */
+  container: HTMLElement;
+  store: DataStore;
+  calculator: FinanceCalculator;
+  settings: FinanceSettings;
+  /**
+   * 把「压入表单二级页」的能力注册给 ItemView。
+   * 命令面板等仪表盘外入口通过它把表单请求送进来；桌面端与移动端同一套。
+   */
+  onFormHandlerReady?:
+    | ((open: ((spec: FinanceFormSpec) => void) | null) => void)
+    | null;
+  /** 分批建仓（Position Tracker） */
+  accumulationStore: AccumulationStore;
 }

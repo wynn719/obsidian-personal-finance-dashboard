@@ -1,7 +1,7 @@
 import { Plugin, WorkspaceLeaf } from "obsidian";
-import { FinanceSettings, DEFAULT_SETTINGS } from "./models";
-import { DataStore } from "./data-store";
-import { FinanceCalculator } from "./calculator";
+import { FinanceSettings, DEFAULT_SETTINGS } from "./domain/models";
+import { DataStore } from "./storage/finance-repository";
+import { FinanceCalculator } from "./domain/calculator";
 import { AccumulationStore } from "./accumulation/store";
 import {
   FinanceDashboardView,

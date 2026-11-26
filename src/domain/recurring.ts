@@ -18,7 +18,7 @@ import {
   shiftMonth,
   type MonthRange,
 } from "./period";
-import { roundAmount } from "./utils";
+import { roundAmount } from "../shared/money";
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;

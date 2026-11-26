@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Notice } from "obsidian";
-import { StockHolding, HoldingCurrency } from "../../models";
-import { generateId, roundAmount } from "../../utils";
-import { DataStore } from "../../data-store";
-import { fetchQuoteName, resolveSymbol } from "../../quote-service";
+import type { HoldingCurrency, StockHolding } from "../../domain/models";
+import { fetchQuoteName } from "../../services/quote-service";
+import { saveHolding } from "../../use-cases/holding";
 import { t } from "../../i18n";
-import type { HoldingFormProps } from "../types";
+import { runCommand } from "../command-feedback";
+import type { DataStore } from "../../storage/finance-repository";
 
 /**
  * 添加/编辑持仓：股票代码 + 持股数必填，摊薄成本选填。
@@ -56,72 +55,17 @@ export function HoldingForm({
   };
 
   const handleSubmit = async () => {
-    const symbolCode = symbol.trim();
-    const sharesNum = parseFloat(shares);
-    const costNum = Number(costPrice);
-    const hasCost = costPrice.trim() !== "";
-
-    if (!symbolCode) {
-      new Notice(t("modal.holding.invalidSymbol"));
-      return;
-    }
-    if (isNaN(sharesNum) || sharesNum <= 0) {
-      new Notice(t("modal.holding.invalidShares"));
-      return;
-    }
-    if (hasCost && !Number.isFinite(costNum)) {
-      new Notice(t("modal.holding.invalidCostPrice"));
-      return;
-    }
-    if (!name.trim() || !currency) {
-      new Notice(t("modal.holding.symbolNotFound"));
-      return;
-    }
-
-    // Currency follows the symbol; fxRate falls back to a sensible default
-    // (resolveSymbol determines market; actual rate comes with quote refresh)
-    const resolved = resolveSymbol(symbolCode);
-    const finalCurrency: HoldingCurrency = currency;
-    const defaultFx =
-      finalCurrency === "CNY" ? 1 : existingHolding?.currency === finalCurrency ? (existingHolding.fxRate ?? 1) : 1;
-
-    // Keep previous quote data when symbol/shares are unchanged
-    const symbolUnchanged = existingHolding?.symbol === symbolCode;
-    const sharesUnchanged = existingHolding?.shares === sharesNum;
-
-    const holding: StockHolding = {
-      id: existingHolding?.id ?? generateId(),
-      name: name.trim(),
-      symbol: symbolCode,
-      shares: sharesNum,
-      currency: finalCurrency,
-      fxRate: symbolUnchanged ? (existingHolding?.fxRate ?? defaultFx) : defaultFx,
-      amount:
-        symbolUnchanged && sharesUnchanged && existingHolding
-          ? existingHolding.amount
-          : roundAmount(sharesNum * (existingHolding?.price ?? 0)),
-      price: symbolUnchanged ? existingHolding?.price : undefined,
-      // 换了代码就不把旧标的的摊薄成本带过去
-      costPrice:
-        existingHolding && !symbolUnchanged
-          ? undefined
-          : hasCost
-            ? roundAmount(costNum, 4)
-            : undefined,
-      priceChangePercent: symbolUnchanged
-        ? existingHolding?.priceChangePercent
-        : undefined,
-      quoteTime: symbolUnchanged ? existingHolding?.quoteTime : undefined,
-    };
-
-    if (existingHolding) {
-      await store.updateHolding(holding);
-    } else {
-      await store.addHolding(holding);
-    }
-
-    new Notice(t("modal.holding.saved"));
-    onClose();
+    const saved = await runCommand(
+      saveHolding(store, {
+        existing: existingHolding,
+        symbol,
+        shares,
+        costPrice,
+        name,
+        currency,
+      }),
+    );
+    if (saved) onClose();
   };
 
   return (
@@ -220,4 +164,10 @@ export function HoldingForm({
       </button>
     </div>
   );
+}
+
+export interface HoldingFormProps {
+  store: DataStore;
+  existingHolding?: StockHolding;
+  onClose: () => void;
 }

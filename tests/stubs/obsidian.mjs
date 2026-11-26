@@ -8,7 +8,13 @@ export class Modal {}
 export class ItemView {}
 export class PluginSettingTab {}
 export class Setting {}
-export class Notice {}
+/** Notices are pushed onto a process-global so tests can assert UI feedback. */
+globalThis.__FD_NOTICES__ ??= [];
+export class Notice {
+  constructor(message) {
+    globalThis.__FD_NOTICES__.push(String(message));
+  }
+}
 export class TFile {}
 export class EventRef {}
 export const normalizePath = (p) => p;

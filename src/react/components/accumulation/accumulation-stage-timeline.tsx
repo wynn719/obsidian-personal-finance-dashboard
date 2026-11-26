@@ -1,7 +1,7 @@
 import { formatCents, formatPct, formatPrice } from "../../../accumulation/money";
 import type { StageView } from "../../../accumulation/types";
 import { t } from "../../../i18n";
-import { Icon } from "../../icon";
+import { Icon } from "../../infra/icon";
 import { AccBadge } from "./accumulation-badge";
 
 interface StageTimelineProps {

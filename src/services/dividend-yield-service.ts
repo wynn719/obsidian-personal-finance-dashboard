@@ -1,7 +1,7 @@
 import { requestUrl } from "obsidian";
-import type { DividendYieldRow, StockHolding } from "./models";
+import type { DividendYieldRow, StockHolding } from "../domain/models";
 import { fetchQuotes } from "./quote-service";
-import { roundAmount } from "./utils";
+import { roundAmount } from "../shared/money";
 
 /**
  * 9 只 A 股跟踪池的 TTM 股息率服务。

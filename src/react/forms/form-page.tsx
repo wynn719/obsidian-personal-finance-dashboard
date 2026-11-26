@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
+import { Icon } from "../infra/icon";
 
 interface FormPageProps {
   title: ReactNode;

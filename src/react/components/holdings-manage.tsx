@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { useFinanceData } from "../use-finance-data";
-import { Icon } from "../icon";
+import { useFinanceData } from "../hooks/use-finance-data";
+import { Icon } from "../infra/icon";
 import { HoldingsTable } from "./holdings-table";
 import { useQuoteRefresh } from "../hooks/use-quote-refresh";
+import { deleteHolding } from "../../use-cases/holding";
+import { runCommand } from "../command-feedback";
 import { t } from "../../i18n";
-import type { HoldingsManageProps } from "../types";
+import type { DataStore } from "../../storage/finance-repository";
+import type { FinanceCalculator } from "../../domain/calculator";
+import type { StockHolding } from "../../domain/models";
 
 /** 最近一次成功刷新时间（跨弹窗/仪表盘展示用） */
 function formatQuoteTime(iso?: string): string {
@@ -24,6 +28,7 @@ function formatQuoteTime(iso?: string): string {
  */
 export function HoldingsManage({
   store,
+  calculator,
   onAddHolding,
   onEditHolding,
 }: HoldingsManageProps) {
@@ -31,16 +36,16 @@ export function HoldingsManage({
   const [maskNumbers, setMaskNumbers] = useState(false);
   const { refreshing, refreshQuotes } = useQuoteRefresh(store);
 
-  const holdings = store.getHoldings();
-  const total = store.getTotalHoldingsAmount("CNY");
-  const lastQuoteTime = holdings
+  const view = calculator.getHoldingsView("CNY");
+  const lastQuoteTime = view.rows
+    .map((row) => row.holding)
     .map((h) => h.quoteTime)
     .filter(Boolean)
     .sort()
     .pop();
 
   const handleDelete = async (id: string) => {
-    await store.deleteHolding(id);
+    await runCommand(deleteHolding(store, id));
   };
 
   return (
@@ -79,14 +84,19 @@ export function HoldingsManage({
       </div>
 
       <HoldingsTable
-        holdings={holdings}
-        total={total}
+        view={view}
         maskNumbers={maskNumbers}
-        displayCurrency="CNY"
         onEdit={onEditHolding}
         onDelete={handleDelete}
         bare
       />
     </div>
   );
+}
+
+export interface HoldingsManageProps {
+  store: DataStore;
+  calculator: FinanceCalculator;
+  onAddHolding: () => void;
+  onEditHolding: (holding: StockHolding) => void;
 }

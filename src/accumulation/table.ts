@@ -1,7 +1,7 @@
 /**
  * Markdown 表格的最小读写工具。
  *
- * 关键差异（与 data-store.ts 里的 `parseMarkdownTableRow` 相反）：
+ * 关键差异（与 storage/finance-markdown.ts 里的 `parseMarkdownTableRow` 相反）：
  * 这里**保留空 cell**，靠列位置解析。用丢空格的切分会把
  * 「目标价为空的阶段行」整行往后串列，金额跑到备注列上去。
  */

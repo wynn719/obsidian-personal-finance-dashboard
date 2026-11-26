@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DataStore } from "../../data-store";
+import type { DataStore } from "../../storage/finance-repository";
 import {
   buildQuarterOptions,
   formatRangeLabel,
@@ -12,7 +12,7 @@ import {
   type MonthRange,
   type PeriodMode,
   type PeriodSelection,
-} from "../../period";
+} from "../../domain/period";
 
 export interface DashboardPeriodController {
   selection: PeriodSelection;

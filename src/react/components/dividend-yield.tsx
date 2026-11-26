@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Notice } from "obsidian";
 import { t } from "../../i18n";
-import { CardChip, CardHeader, CardIconButton } from "./card-header";
-import { refreshDividendYields } from "../../market-refresh";
-import { formatClockTime } from "../../utils";
-import { DataTable, type Column } from "./data-table";
-import type { DividendYieldRow } from "../../models";
-import type { DividendYieldSectionProps } from "../types";
+import { CardChip, CardHeader, CardIconButton } from "./common/card-header";
+import { refreshDividendYields } from "../../use-cases/refresh-market-data";
+import { formatClockTime } from "../../shared/format";
+import { DataTable, type Column } from "./common/data-table";
+import type { DividendYieldRow } from "../../domain/models";
+import type { DataStore } from "../../storage/finance-repository";
 
 /**
  * TTM 股息率表（独立模块）：
@@ -141,4 +141,9 @@ export function DividendYieldSection({
       />
     </div>
   );
+}
+
+export interface DividendYieldSectionProps {
+  store: DataStore;
+  maskNumbers: boolean;
 }

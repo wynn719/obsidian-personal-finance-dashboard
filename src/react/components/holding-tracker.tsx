@@ -1,15 +1,15 @@
 import { getLocale, t } from "../../i18n";
-import { formatClockTime, formatPercent } from "../../utils";
+import { formatClockTime, formatPercent } from "../../shared/format";
 import {
   buildHoldingTrackerRows,
   groupHoldingTrackerRows,
   type HoldingTrackerMarket,
   type HoldingTrackerRow,
-} from "../../holdings-tracker";
-import { CardChip, CardHeader, CardIconButton } from "./card-header";
-import { DataTable, type Column } from "./data-table";
+} from "../../domain/holdings-tracker";
+import { CardChip, CardHeader, CardIconButton } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
 import { useQuoteRefresh } from "../hooks/use-quote-refresh";
-import type { HoldingTrackerSectionProps } from "../types";
+import type { DataStore } from "../../storage/finance-repository";
 
 /**
  * 持仓盈亏："+950.00" / "-12.50"；上万后用「万 / k」压缩，避免窄屏溢出。
@@ -202,4 +202,11 @@ export function HoldingTrackerSection({
       )}
     </div>
   );
+}
+
+export interface HoldingTrackerSectionProps {
+  store: DataStore;
+  maskNumbers: boolean;
+  /** 打开现有持仓管理页，补录 / 修改摊薄成本 */
+  onEditHoldings: () => void;
 }

@@ -1,9 +1,8 @@
-import { formatCurrencyCompact } from "../../utils";
+import { formatCurrencyCompact } from "../../shared/format";
 import { t } from "../../i18n";
-import { CardChip, CardHeader } from "./card-header";
-import { DataTable, type Column } from "./data-table";
-import type { DividendSummaryRow } from "../../calculator";
-import type { DividendSummaryTableProps } from "../types";
+import { CardChip, CardHeader } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
+import type { DividendSummaryRow } from "../../domain/calculator";
 
 export function DividendSummaryTable({
   periodLabel,
@@ -61,4 +60,11 @@ export function DividendSummaryTable({
       />
     </div>
   );
+}
+
+export interface DividendSummaryTableProps {
+  periodLabel: string;
+  rows: DividendSummaryRow[];
+  grandTotal: number;
+  maskNumbers: boolean;
 }

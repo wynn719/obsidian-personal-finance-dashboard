@@ -1,24 +1,22 @@
 import { Chart, registerables, type ChartConfiguration } from "chart.js";
 import { TreemapController, TreemapElement } from "chartjs-chart-treemap";
 import { useMemo } from "react";
-import { formatCurrencyCompact } from "../utils";
-import type { HoldingCurrency, StockHolding } from "../models";
+import { formatCurrencyCompact } from "../../shared/format";
 import { ChartCanvas, EmptyState, CHART_COLORS } from "./chart";
-import { toDisplayCurrency } from "./components/holdings-table";
 import { useLayout } from "./responsive";
-import type { HoldingsTreemapChartProps } from "./types";
+import type { HoldingsView } from "../../domain/calculator";
+import type { StockHolding } from "../../domain/models";
 
 // Treemap controller must be explicitly registered (not part of registerables)
 Chart.register(...registerables, TreemapController, TreemapElement);
 
 /** Treemap of stock holdings — rectangle area ∝ value in display currency, click to edit */
 export function HoldingsTreemapChart({
-  holdings,
-  total,
+  view,
   maskNumbers,
-  displayCurrency = "CNY",
   onEditHolding,
 }: HoldingsTreemapChartProps) {
+  const { rows, total } = view;
   // 移动端无 hover 语义：手指点击本意是「编辑该持仓」，此时再弹 tooltip
   // 只会被随即打开的编辑弹窗遮住（闪烁噪音），故 mobile 下关闭 tooltip。
   // 占比信息已由方块内标签（名称 + %）与下方明细表承载，不损失信息。
@@ -31,10 +29,10 @@ export function HoldingsTreemapChart({
       data: {
         datasets: [
           {
-            data: holdings.map((h) => toDisplayCurrency(h, displayCurrency)),
-            tree: holdings.map((h) => ({
-              name: h.name,
-              value: toDisplayCurrency(h, displayCurrency),
+            data: rows.map((row) => row.value),
+            tree: rows.map((row) => ({
+              name: row.holding.name,
+              value: row.value,
             })),
             key: "value",
             groups: ["name"],
@@ -100,13 +98,20 @@ export function HoldingsTreemapChart({
           const el = elements[0];
           if (!el) return;
           // dataset tree order matches holdings order
-          const item = holdings[el.index];
-          if (item && onEditHolding) onEditHolding(item);
+          const row = rows[el.index];
+          if (row && onEditHolding) onEditHolding(row.holding);
         },
       },
     };
-  }, [holdings, total, maskNumbers, displayCurrency, onEditHolding, isMobile]);
+  }, [rows, total, maskNumbers, onEditHolding, isMobile]);
 
-  if (holdings.length === 0) return <EmptyState />;
+  if (rows.length === 0) return <EmptyState />;
   return <ChartCanvas config={config} />;
+}
+
+export interface HoldingsTreemapChartProps {
+  /** Derived by `FinanceCalculator.getHoldingsView` */
+  view: HoldingsView;
+  maskNumbers: boolean;
+  onEditHolding: ((holding: StockHolding) => void) | null;
 }

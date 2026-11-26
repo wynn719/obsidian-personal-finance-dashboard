@@ -1,17 +1,10 @@
-import { formatCurrencyCompact, formatPercent } from "../../utils";
+import { formatCurrencyCompact, formatPercent } from "../../shared/format";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import { CardHeader } from "./card-header";
-import { DataTable, type Column } from "./data-table";
-import type { HoldingCurrency, StockHolding } from "../../models";
-import type { HoldingsTableProps } from "../types";
-
-/** Native market value: shares × price (falls back to stored amount) */
-export function nativeValue(h: StockHolding): number {
-  return (h.shares ?? 0) > 0 && (h.price ?? 0) > 0
-    ? h.shares * (h.price ?? 0)
-    : h.amount;
-}
+import { Icon } from "../infra/icon";
+import { CardHeader } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
+import type { HoldingValueRow, HoldingsView } from "../../domain/calculator";
+import type { StockHolding } from "../../domain/models";
 
 /** Day change percent with sign, e.g. "+1.84%" / "-2.56%" */
 function formatChange(pct: number): string {
@@ -19,29 +12,15 @@ function formatChange(pct: number): string {
   return `${sign}${pct.toFixed(2)}%`;
 }
 
-/** Convert native amount to display currency via the CNY fxRate */
-export function toDisplayCurrency(
-  h: StockHolding,
-  display: HoldingCurrency,
-): number {
-  const native = nativeValue(h);
-  const from = h.currency ?? "CNY";
-  const rate = h.fxRate ?? 1;
-  if (from === display) return native;
-  const inCny = from === "CNY" ? native : native * rate;
-  return display === "CNY" ? inCny : inCny / rate;
-}
-
 export function HoldingsTable({
-  holdings,
-  total,
+  view,
   maskNumbers,
-  displayCurrency,
   onEdit,
   onDelete,
   bare = false,
 }: HoldingsTableProps) {
   const mask = (v: string) => (maskNumbers ? "***" : v);
+  const { rows, total, displayCurrency } = view;
 
   const handleDelete = async (id: string) => {
     if (confirm(t("holdings.deleteConfirm"))) {
@@ -49,32 +28,32 @@ export function HoldingsTable({
     }
   };
 
-  const columns: Column<StockHolding>[] = [
+  const columns: Column<HoldingValueRow>[] = [
     {
       key: "name",
       header: t("holdings.col.name"),
-      cell: (h) => (
+      cell: (row) => (
         <span className="finance-holding-name">
-          {h.name}
-          <span className="finance-holding-symbol">{h.symbol}</span>
+          {row.holding.name}
+          <span className="finance-holding-symbol">{row.holding.symbol}</span>
         </span>
       ),
     },
     {
       key: "price",
       header: t("holdings.col.price"),
-      cell: (h) =>
-        h.price
-          ? mask(`${h.price.toFixed(2)} ${h.currency ?? ""}`)
+      cell: (row) =>
+        row.holding.price
+          ? mask(`${row.holding.price.toFixed(2)} ${row.holding.currency ?? ""}`)
           : "—",
       numeric: true,
     },
     {
       key: "change",
       header: t("holdings.col.change"),
-      cell: (h) => {
+      cell: (row) => {
         if (maskNumbers) return "***";
-        const pct = h.priceChangePercent;
+        const pct = row.holding.priceChangePercent;
         if (pct === undefined || pct === null) return "—";
         return (
           <span className={pct > 0 ? "finance-up" : pct < 0 ? "finance-down" : ""}>
@@ -87,31 +66,27 @@ export function HoldingsTable({
     {
       key: "amount",
       header: `${t("holdings.col.amount")} (${displayCurrency})`,
-      cell: (h) =>
-        mask(formatCurrencyCompact(toDisplayCurrency(h, displayCurrency))),
+      cell: (row) => mask(formatCurrencyCompact(row.value)),
       numeric: true,
     },
     {
       key: "share",
       header: t("holdings.col.share"),
-      cell: (h) =>
-        total > 0
-          ? mask(
-              formatPercent(
-                (toDisplayCurrency(h, displayCurrency) / total) * 100,
-              ),
-            )
-          : "—",
+      cell: (row) =>
+        row.weight === null ? "—" : mask(formatPercent(row.weight)),
       numeric: true,
     },
   ];
 
-  const actions = (h: StockHolding) => (
+  const actions = (row: HoldingValueRow) => (
     <>
-      <button className="finance-btn-small" onClick={() => onEdit(h)}>
+      <button className="finance-btn-small" onClick={() => onEdit(row.holding)}>
         <Icon name="pencil" />
       </button>
-      <button className="finance-btn-small" onClick={() => handleDelete(h.id)}>
+      <button
+        className="finance-btn-small"
+        onClick={() => handleDelete(row.holding.id)}
+      >
         <Icon name="trash-2" />
       </button>
     </>
@@ -136,8 +111,8 @@ export function HoldingsTable({
       )}
       <DataTable
         columns={columns}
-        rows={holdings}
-        rowKey={(h) => h.id}
+        rows={rows}
+        rowKey={(row) => row.holding.id}
         stickyLabel={false}
         actions={actions}
         actionsHeader={t("holdings.col.actions")}
@@ -146,4 +121,14 @@ export function HoldingsTable({
       />
     </div>
   );
+}
+
+export interface HoldingsTableProps {
+  /** Derived by `FinanceCalculator.getHoldingsView` */
+  view: HoldingsView;
+  maskNumbers: boolean;
+  onEdit: (holding: StockHolding) => void;
+  onDelete: (id: string) => Promise<void>;
+  /** 弹窗内使用：去掉外层 section 卡片壳（h2/边框） */
+  bare?: boolean;
 }

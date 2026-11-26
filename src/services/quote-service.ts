@@ -1,6 +1,6 @@
-import { requestUrl } from "obsidian";
-import { marketPrefixFor } from "./market-code";
-import type { HoldingCurrency, StockHolding } from "./models";
+import { marketPrefixFor } from "../domain/market-code";
+import { fetchTextOnce, fetchTextWithRetry } from "../net/http";
+import type { HoldingCurrency, StockHolding } from "../domain/models";
 
 /**
  * Live quote service based on Tencent's public quote API (qt.gtimg.cn).
@@ -89,7 +89,6 @@ export async function fetchQuotes(
   holdings: StockHolding[],
 ): Promise<QuotesBundle> {
   const quotes = new Map<string, QuoteResult>();
-  const fxRates = new Map<HoldingCurrency, number>();
 
   // symbol → resolved code (deduplicated)
   const resolvedByCode = new Map<string, { symbol: string; res: ResolvedSymbol }>();
@@ -114,15 +113,69 @@ export async function fetchQuotes(
     ...Array.from(resolvedByCode.keys()),
     ...Array.from(fxCodeToCurrency.keys()),
   ];
-  const text = await requestWithRetry(`${QUOTE_API}${codes.join(",")}`);
+  const text = await fetchTextWithRetry(`${QUOTE_API}${codes.join(",")}`);
   if (text === null) return { quotes };
 
-  // Response lines: v_sh600036="1~招商银行~600036~40.86~..."; v_whUSDCNY="310~美元人民币~USDCNY~6.7220~...";
-  // FX lines have only ~22 fields, stock lines ~80 — handle FX before the
-  // stock-specific length guard.
+  const parsed = parseQuotePayload(text, new Set(fxCodeToCurrency.keys()));
+
+  for (const quote of parsed.quotes) {
+    const entry = resolvedByCode.get(quote.code);
+    if (!entry) continue;
+
+    const fxCode = FX_CODES[entry.res.currency];
+    quotes.set(entry.symbol, {
+      code: quote.code,
+      name: quote.name,
+      price: quote.price,
+      changePercent: quote.changePercent,
+      currency: entry.res.currency,
+      // A-share → 1; others fall back to 1 if the FX line was missing
+      fxRate:
+        entry.res.currency === "CNY"
+          ? 1
+          : fxCode
+            ? (parsed.fxRates.get(fxCode) ?? 1)
+            : 1,
+    });
+  }
+
+  return { quotes };
+}
+
+export interface ParsedQuote {
+  /** Tencent quote code, e.g. "sh600036" */
+  code: string;
+  name: string;
+  price: number;
+  /** Day change percent; 0 when the field is missing or unparsable */
+  changePercent: number;
+}
+
+export interface ParsedQuotePayload {
+  /** Stock lines in response order (FX lines excluded) */
+  quotes: ParsedQuote[];
+  /** FX code (e.g. "whUSDCNY") → rate in CNY */
+  fxRates: Map<string, number>;
+}
+
+/**
+ * Parse the batched Tencent quote payload. Pure: no network, no symbol table.
+ *
+ * Response shape: `v_sh600036="1~招商银行~600036~40.86~...";` — `~`-separated,
+ * [1] name, [3] price, [32] change percent. FX lines (`v_whUSDCNY=...`) carry
+ * only ~22 fields, so `fxCodes` must be resolved before the ≥33-field stock
+ * guard; unknown short lines are dropped rather than mistaken for stocks.
+ */
+export function parseQuotePayload(
+  text: string,
+  fxCodes: ReadonlySet<string> = new Set(),
+): ParsedQuotePayload {
+  const quotes: ParsedQuote[] = [];
+  const fxRates = new Map<string, number>();
+  const stockLines: Array<{ code: string; fields: string[] }> = [];
+
   const lineRe = /v_([a-zA-Z0-9]+)="([^"]*)"/g;
   let match: RegExpExecArray | null;
-  const stockLines: Array<{ code: string; fields: string[] }> = [];
   while ((match = lineRe.exec(text)) !== null) {
     const code = match[1];
     const fields = match[2].split("~");
@@ -132,41 +185,26 @@ export async function fetchQuotes(
     const price = parseFloat(fields[3]);
     if (!name || isNaN(price) || price <= 0) continue;
 
-    // FX line → record rate immediately (short line, ~22 fields)
-    const fxCurrency = fxCodeToCurrency.get(code);
-    if (fxCurrency) {
-      fxRates.set(fxCurrency, price);
+    if (fxCodes.has(code)) {
+      fxRates.set(code, price);
       continue;
     }
 
     stockLines.push({ code, fields });
   }
 
-  // Stock lines: parse after all FX rates are known
   for (const { code, fields } of stockLines) {
     if (fields.length < 33) continue;
-    const price = parseFloat(fields[3]);
     const changePercent = parseFloat(fields[32]);
-
-    const entry = resolvedByCode.get(code);
-    if (entry) {
-      quotes.set(entry.symbol, {
-        code,
-        name: fields[1]?.trim() ?? "",
-        price,
-        changePercent: isNaN(changePercent) ? 0 : changePercent,
-        currency: entry.res.currency,
-        // A-share → 1; others fall back to 1 if the FX line was missing
-        fxRate:
-          entry.res.currency === "CNY"
-            ? 1
-            : (fxRates.get(entry.res.currency) ?? 1),
-      });
-    }
+    quotes.push({
+      code,
+      name: fields[1]?.trim() ?? "",
+      price: parseFloat(fields[3]),
+      changePercent: isNaN(changePercent) ? 0 : changePercent,
+    });
   }
 
-
-  return { quotes };
+  return { quotes, fxRates };
 }
 
 export interface SymbolLookup {
@@ -186,68 +224,13 @@ export interface SymbolLookup {
 export async function fetchQuoteName(symbol: string): Promise<SymbolLookup | null> {
   const res = resolveSymbol(symbol);
   if (!res) return null;
-  try {
-    const response = await requestUrl({
-      url: `${QUOTE_API}${res.code}`,
-      method: "GET",
-    });
-    const text = decodeGbk(response.arrayBuffer);
-    const m = text?.match(/="([^"]*)"/);
-    if (!m) return null;
-    const fields = m[1].split("~");
-    const name = fields[1]?.trim();
-    const price = parseFloat(fields[3]);
-    return name && !isNaN(price) && price > 0
-      ? { name, currency: res.currency, price }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/** GET with GBK decoding and retry, returns null on persistent failure */
-async function requestWithRetry(url: string): Promise<string | null> {
-  const MAX_RETRIES = 2;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const res = await requestUrl({ url, method: "GET" });
-      if (res.status === 200) {
-        // The API returns GBK-encoded text; requestUrl's res.text assumes
-        // UTF-8 and mangles Chinese names. Decode the raw bytes as GBK.
-        const text = decodeGbk(res.arrayBuffer);
-        if (text) return text;
-      }
-    } catch (e) {
-      console.error(
-        `Finance Dashboard: quote fetch attempt ${attempt + 1} failed`,
-        e,
-      );
-    }
-    if (attempt < MAX_RETRIES) {
-      await sleep(800);
-    }
-  }
-  return null;
-}
-
-/**
- * Decode a GBK-encoded response body.
- * Obsidian's requestUrl assumes UTF-8; for GBK content res.text produces
- * mojibake, so we decode the raw ArrayBuffer with TextDecoder("gbk").
- */
-function decodeGbk(buffer: ArrayBuffer): string | null {
-  try {
-    return new TextDecoder("gbk").decode(buffer);
-  } catch {
-    // TextDecoder without GBK support — fall back to res.text behavior
-    try {
-      return new TextDecoder("utf-8", { fatal: false }).decode(buffer);
-    } catch {
-      return null;
-    }
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  const text = await fetchTextOnce(`${QUOTE_API}${res.code}`);
+  const m = text?.match(/="([^"]*)"/);
+  if (!m) return null;
+  const fields = m[1].split("~");
+  const name = fields[1]?.trim();
+  const price = parseFloat(fields[3]);
+  return name && !isNaN(price) && price > 0
+    ? { name, currency: res.currency, price }
+    : null;
 }

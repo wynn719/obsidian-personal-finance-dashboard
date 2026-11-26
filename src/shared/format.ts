@@ -1,24 +1,13 @@
 /**
- * Utility functions for the Finance Dashboard plugin.
+ * Locale-aware display formatting.
+ *
+ * These helpers are presentation, not domain math: `formatCurrencyCompact`
+ * changes its output with the active locale, while `formatCurrency` and
+ * `formatPercent` stay locale-neutral. Numeric rounding lives in
+ * `shared/money.ts` and must not be mixed back in here.
  */
 
-import { getLocale } from "./i18n";
-
-/** Generate a unique ID */
-export function generateId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
-}
-
-/**
- * Round a monetary value to the given decimals, eliminating binary
- * floating-point artifacts (e.g. 47 × 1290.88 = 60671.36000000001).
- * Call on every amount before it is stored or written to Markdown.
- */
-export function roundAmount(value: number, decimals: number = 2): number {
-  if (!Number.isFinite(value)) return value;
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
-}
+import { getLocale } from "../i18n";
 
 /** Format number as currency string (Chinese Yuan) */
 export function formatCurrency(amount: number): string {
@@ -75,23 +64,6 @@ export function formatChange(amount: number): string {
   return `${sign}${formatCurrency(amount)}`;
 }
 
-/** Get current month in YYYY-MM format */
-export function getCurrentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
-/** Get current date in YYYY-MM-DD format */
-export function getCurrentDate(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
-/** Get current year as string */
-export function getCurrentYear(): string {
-  return String(new Date().getFullYear());
-}
-
 /** Format an ISO timestamp as local "HH:mm" (empty string when invalid) */
 export function formatClockTime(iso?: string): string {
   if (!iso) return "";
@@ -100,27 +72,4 @@ export function formatClockTime(iso?: string): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(
     d.getMinutes(),
   ).padStart(2, "0")}`;
-}
-
-/** Create a DOM element with optional classes and text */
-export function createEl(
-  tag: string,
-  options?: {
-    cls?: string | string[];
-    text?: string;
-    attr?: Record<string, string>;
-  },
-): HTMLElement {
-  const el = document.createElement(tag);
-  if (options?.cls) {
-    const classes = Array.isArray(options.cls) ? options.cls : [options.cls];
-    el.classList.add(...classes);
-  }
-  if (options?.text) {
-    el.textContent = options.text;
-  }
-  if (options?.attr) {
-    Object.entries(options.attr).forEach(([k, v]) => el.setAttribute(k, v));
-  }
-  return el;
 }

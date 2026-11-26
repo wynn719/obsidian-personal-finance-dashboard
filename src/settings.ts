@@ -1,12 +1,29 @@
-import { App, PluginSettingTab, Setting, Notice, setIcon } from "obsidian";
-import type FinanceDashboardPlugin from "./main";
-import { FinanceSettings, TargetAllocation } from "./models";
+import { App, Plugin, PluginSettingTab, Setting, Notice, setIcon } from "obsidian";
+import { FinanceSettings, TargetAllocation } from "./domain/models";
 import { t, setLocale, Locale } from "./i18n";
 
-export class FinanceSettingTab extends PluginSettingTab {
-  plugin: FinanceDashboardPlugin;
+/**
+ * What the settings tab needs from the plugin — deliberately narrow so this
+ * module never imports the entry point (which imports it back).
+ */
+export interface SettingsHost {
+  settings: FinanceSettings;
+  saveSettings(): Promise<void>;
+  dataStore: {
+    reload(): Promise<void>;
+    setDataFolderPath(path: string): void;
+    setMiscDataFilePath(path: string): void;
+    reloadMisc(): Promise<void>;
+  };
+  accumulationStore: {
+    setFolderPath(path: string): void;
+  };
+}
 
-  constructor(app: App, plugin: FinanceDashboardPlugin) {
+export class FinanceSettingTab extends PluginSettingTab {
+  plugin: SettingsHost & Plugin;
+
+  constructor(app: App, plugin: SettingsHost & Plugin) {
     super(app, plugin);
     this.plugin = plugin;
   }

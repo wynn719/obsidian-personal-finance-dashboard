@@ -1,13 +1,9 @@
 import { Chart, registerables, type ChartConfiguration } from "chart.js";
 import { useEffect, useMemo, useRef } from "react";
-import { formatCurrencyCompact } from "../utils";
-import { t } from "../i18n";
-import type { AssetSnapshot } from "../models";
-import type {
-  PieChartProps,
-  BarChartProps,
-  TotalAssetsChartProps,
-} from "./types";
+import { formatCurrencyCompact } from "../../shared/format";
+import { t } from "../../i18n";
+import type { AssetSnapshot } from "../../domain/models";
+import type { MonthlyCashFlowRow, MonthlyTotalAssetsRow } from "../../domain/calculator";
 
 Chart.register(...registerables);
 
@@ -333,4 +329,19 @@ export function TotalAssetsChart({ data, maskNumbers }: TotalAssetsChartProps) {
 
   if (data.every((d) => d.totalAssets === 0)) return <EmptyState />;
   return <ChartCanvas config={config} />;
+}
+
+export interface PieChartProps {
+  snapshot: AssetSnapshot | undefined;
+  maskNumbers: boolean;
+}
+
+export interface BarChartProps {
+  data: MonthlyCashFlowRow[];
+  maskNumbers: boolean;
+}
+
+export interface TotalAssetsChartProps {
+  data: MonthlyTotalAssetsRow[];
+  maskNumbers: boolean;
 }

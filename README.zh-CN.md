@@ -387,18 +387,49 @@ requireConfirmDefault: true
 ```
 src/
 ├── main.ts                     # 插件入口与生命周期
-├── data-store.ts               # 年度文件 + Misc.md（持仓、经常性支出与信号缓存）
-├── calculator.ts               # 年度数据的纯计算层
-├── quote-service.ts            # 实时行情与汇率（批量，qt.gtimg.cn）
-├── index-signal-service.ts     # 年线策略信号（中证指数官网）
-├── etf-premium-service.ts      # 纳指/标普 QDII ETF 溢价（qt.gtimg.cn）
-├── dividend-yield-service.ts   # TTM 股息率（东财 + 行情）
-├── holdings-tracker.ts         # 持仓跟踪纯计算（收益率 + 排序）
-├── market-refresh.ts           # 四项远程刷新的唯一入口
-├── market-code.ts              # A 股交易所前缀表
-├── models.ts                   # TypeScript 接口与默认值
 ├── settings.ts                 # Obsidian 设置页
-├── i18n.ts                     # 国际化（en/zh）
+├── domain/                     # 纯逻辑，不 import obsidian
+│   ├── models.ts               # 类型定义与默认设置
+│   ├── period.ts               # MonthRange 数学与周期预设
+│   ├── recurring.ts            # 经常性支出规则展开
+│   ├── calculator.ts           # 周期指标 + view models
+│   ├── valuation.ts            # 汇率换算 + 持仓市值
+│   ├── finance-reader.ts       # calculator 依赖的只读接口
+│   ├── market-code.ts          # A 股交易所前缀表
+│   └── holdings-tracker.ts     # 持仓跟踪纯计算（收益率 + 排序）
+├── services/                   # 远程行情（网络依赖在边界）
+│   ├── quote-service.ts        # 实时行情与汇率（qt.gtimg.cn）
+│   ├── index-signal-service.ts # 年线策略信号（中证指数官网）
+│   ├── etf-premium-service.ts  # 纳指/标普 QDII ETF 溢价（qt.gtimg.cn）
+│   └── dividend-yield-service.ts # TTM 股息率（东财 + 行情）
+├── storage/                    # Vault IO 与 Markdown 格式
+│   ├── finance-markdown.ts     # 年度文件：Markdown ⇄ FinanceData
+│   ├── misc-markdown.ts        # Misc.md：Markdown ⇄ MiscData
+│   └── finance-repository.ts   # DataStore：年度文件、Misc、文件监听
+├── net/
+│   └── http.ts                 # GBK GET + 重试（行情服务共用）
+├── use-cases/                  # 带校验的写命令 + 刷新编排
+│   ├── result.ts               # CommandResult + ok/fail（翻译键）
+│   ├── validation.ts           # 字段校验
+│   ├── cash-flow.ts            # 收支 保存 / 删除
+│   ├── dividend.ts             # 股息 保存
+│   ├── recurring-expense.ts    # 经常性支出 保存 / 删除
+│   ├── holding.ts              # 持仓 保存 / 删除
+│   ├── snapshot.ts             # 资产快照 保存
+│   ├── month.ts                # deleteMonth（两半都尝试，报告部分失败）
+│   └── refresh-market-data.ts  # 四个远程源统一拉取并写入 Misc.md
+├── market-code.ts              # A 股交易所前缀表
+├── holdings-tracker.ts         # 持仓跟踪纯计算（收益率 + 排序）
+├── shared/                     # 无依赖的通用工具（不含业务规则）
+│   ├── ids.ts                  # generateId
+│   ├── money.ts                # roundAmount（唯一取整边界）
+│   ├── dates.ts                # 当前月 / 日 / 年
+│   └── format.ts               # 依赖 locale 的展示格式化
+├── locales/                    # 翻译数据（en / zh）
+│   ├── types.ts                # TranslationStrings 键约束
+│   ├── en.ts
+│   └── zh.ts
+├── i18n.ts                     # t() / 语言切换（薄运行时）
 ├── utils.ts                    # 格式化与工具函数
 ├── accumulation/               # 分批建仓 —— 纯 TS，不 import obsidian
 │   ├── types.ts                # 计划 / 阶段 / 成交 / 价格点模型（整数分）
@@ -412,19 +443,23 @@ src/
 │   └── stats.ts                # 组合复盘统计（第二批，占位）
 ├── react/                      # Preact UI 层
 │   ├── dashboard-app.tsx       # 顶层组件与 tab 状态
-│   ├── responsive.tsx          # 容器驱动的布局（LayoutProvider / useLayout）
-│   ├── masonry.tsx             # 桌面瀑布流（逐项量高写行跨度）
-│   ├── use-finance-data.ts     # 年度数据订阅 hook
-│   ├── use-accumulation-data.ts# 建仓数据订阅 hook
-│   ├── chart.tsx               # Chart.js 封装
-│   ├── holdings-chart.tsx      # 持仓树图
-│   ├── components/             # tab 条、通用 DataTable、指标卡、市场信号，
-│   │                           #   以及 components/accumulation/*（卡片、列表、详情、时间线…）
-│   ├── forms/                  # 快照 / 收支 / 经常性支出 / 股息 / 持仓 / 建仓表单
-│   │                           #   + form-page（二级页外壳）与 form-registry（统一 spec）
-│   └── hooks/                  # use-quote-refresh
+│   ├── command-feedback.ts     # CommandResult → Notice（唯一出口）
+│   ├── infra/                  # 框架级 UI 基建（不含业务规则）
+│   │   ├── chart.tsx           # Chart.js 封装
+│   │   ├── holdings-chart.tsx  # 持仓树图
+│   │   ├── masonry.tsx         # 桌面瀑布流（逐项量高写行跨度）
+│   │   ├── responsive.tsx      # 容器驱动的布局（LayoutProvider / useLayout）
+│   │   ├── tab-a11y.ts         # APG tabs 键盘交互与 id 工具
+│   │   └── icon.tsx            # Obsidian 图标封装
+│   ├── hooks/                  # use-finance-data / use-accumulation-data /
+│   │                           #   use-dashboard-period / use-quote-refresh
+│   ├── components/             # 业务组件；props 接口就近定义在各自文件
+│   │   ├── common/             # card-header、data-table（共享基础件）
+│   │   └── accumulation/       # 卡片、列表、详情、时间线、成交…
+│   └── forms/                  # 快照 / 收支 / 经常性支出 / 股息 / 持仓 / 建仓表单
+│                               #   + form-page（二级页外壳）与 form-registry（统一 spec）
 └── views/
-    └── dashboard-view.tsx      # ItemView 外壳（createRoot 挂载）
+    └── dashboard-view.tsx      # ItemView 壳（createRoot 挂载）
 ```
 
 ### 核心设计理念

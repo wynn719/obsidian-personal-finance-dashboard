@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { DataStore } from "../../data-store";
+import type { DataStore } from "../../storage/finance-repository";
+import type { FinanceCalculator } from "../../domain/calculator";
 import type { AccumulationStore } from "../../accumulation/store";
 import type {
   AccumulationPlan,
@@ -13,7 +14,7 @@ import type {
   FinanceSettings,
   RecurringExpense,
   StockHolding,
-} from "../../models";
+} from "../../domain/models";
 import { t } from "../../i18n";
 import { HoldingsManage } from "../components/holdings-manage";
 import { AccumulationPlanForm } from "./accumulation-plan-form";
@@ -53,6 +54,7 @@ export type FinanceFormSpec =
 
 export interface FinanceFormDeps {
   store: DataStore;
+  calculator: FinanceCalculator;
   settings: FinanceSettings;
   accumulationStore: AccumulationStore;
   /** 再开一层表单：压入同一个二级页栈（如持仓管理 → 单条持仓）。 */
@@ -97,7 +99,7 @@ export function renderFinanceForm(
   deps: FinanceFormDeps,
   onClose: () => void,
 ): ReactNode {
-  const { store, settings, accumulationStore } = deps;
+  const { store, calculator, settings, accumulationStore } = deps;
 
   switch (spec.kind) {
     case "snapshot":
@@ -151,6 +153,7 @@ export function renderFinanceForm(
       return (
         <HoldingsManage
           store={store}
+          calculator={calculator}
           onAddHolding={() => deps.openForm({ kind: "holding" })}
           onEditHolding={(holding) =>
             deps.openForm({ kind: "holding", holding })

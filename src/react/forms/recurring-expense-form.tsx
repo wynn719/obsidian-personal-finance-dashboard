@@ -1,15 +1,10 @@
 import { useState } from "react";
-import { Notice } from "obsidian";
-import {
-  FinanceSettings,
-  RecurringExpense,
-  RecurringFrequency,
-} from "../../models";
-import { generateId, getCurrentDate, roundAmount } from "../../utils";
-import { DataStore } from "../../data-store";
-import { isValidDateString } from "../../recurring";
+import type { RecurringFrequency, FinanceSettings, RecurringExpense } from "../../domain/models";
+import { getCurrentDate } from "../../shared/dates";
+import { saveRecurringExpense } from "../../use-cases/recurring-expense";
 import { t } from "../../i18n";
-import type { RecurringExpenseFormProps } from "../types";
+import { runCommand } from "../command-feedback";
+import type { DataStore } from "../../storage/finance-repository";
 
 /**
  * 新增/编辑经常性支出规则（订阅、自动扣款、房租…）。
@@ -43,49 +38,19 @@ export function RecurringExpenseForm({
     : settings.expenseCategories;
 
   const handleSubmit = async () => {
-    const trimmedName = name.trim();
-    const amountNum = parseFloat(amount);
-
-    if (!trimmedName) {
-      new Notice(t("modal.recurring.invalidName"));
-      return;
-    }
-    if (!amount || isNaN(amountNum) || amountNum <= 0) {
-      new Notice(t("modal.recurring.invalidAmount"));
-      return;
-    }
-    if (!category) {
-      new Notice(t("modal.recurring.invalidCategory"));
-      return;
-    }
-    if (!startDate || !isValidDateString(startDate)) {
-      new Notice(t("modal.recurring.invalidStartDate"));
-      return;
-    }
-    if (endDate && (!isValidDateString(endDate) || endDate < startDate)) {
-      new Notice(t("modal.recurring.invalidEndDate"));
-      return;
-    }
-
-    const rule: RecurringExpense = {
-      id: existingRule?.id ?? generateId(),
-      name: trimmedName,
-      amount: roundAmount(amountNum),
-      category,
-      frequency,
-      startDate,
-      endDate: endDate || undefined,
-      note: note.trim() || undefined,
-    };
-
-    if (existingRule) {
-      await store.updateRecurringExpense(rule);
-    } else {
-      await store.addRecurringExpense(rule);
-    }
-
-    new Notice(t("modal.recurring.saved"));
-    onClose();
+    const saved = await runCommand(
+      saveRecurringExpense(store, {
+        existing: existingRule,
+        name,
+        amount,
+        category,
+        frequency,
+        startDate,
+        endDate,
+        note,
+      }),
+    );
+    if (saved) onClose();
   };
 
   return (
@@ -203,4 +168,11 @@ export function RecurringExpenseForm({
       </button>
     </div>
   );
+}
+
+export interface RecurringExpenseFormProps {
+  store: DataStore;
+  settings: FinanceSettings;
+  existingRule?: RecurringExpense;
+  onClose: () => void;
 }

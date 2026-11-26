@@ -3,7 +3,7 @@ import { Notice } from "obsidian";
 import { parseNumber } from "../../../accumulation/money";
 import type { AccumulationPlan } from "../../../accumulation/types";
 import { t } from "../../../i18n";
-import { getCurrentDate } from "../../../utils";
+import { getCurrentDate } from "../../../shared/dates";
 
 interface AccumulationPriceInlineProps {
   plan: AccumulationPlan;

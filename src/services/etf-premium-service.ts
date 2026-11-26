@@ -1,7 +1,7 @@
-import { requestUrl } from "obsidian";
-import { marketPrefixFor } from "./market-code";
-import type { EtfPremiumRow } from "./models";
-import { roundAmount } from "./utils";
+import { marketPrefixFor } from "../domain/market-code";
+import { fetchTextWithRetry } from "../net/http";
+import type { EtfPremiumRow } from "../domain/models";
+import { roundAmount } from "../shared/money";
 
 /**
  * 场内纳指/标普 QDII ETF 低溢价监控服务。
@@ -99,51 +99,13 @@ export function parseEtfPremiumPayload(text: string): EtfPremiumRow[] {
 /** 拉取 16 只标的的实时溢价率（带重试 + GBK 解码） */
 export async function fetchEtfPremiums(): Promise<EtfPremiumRow[]> {
   const codes = ETF_PREMIUM_LIST.map((e) => `${marketPrefix(e.code)}${e.code}`);
-  const text = await requestQuotesText(`${QUOTE_API}${codes.join(",")}`);
+  const text = await fetchTextWithRetry(`${QUOTE_API}${codes.join(",")}`);
+  if (text === null) {
+    throw new Error("ETF premium fetch failed");
+  }
   const rows = parseEtfPremiumPayload(text);
   if (rows.length === 0) {
     throw new Error("empty ETF premium payload");
   }
   return rows;
-}
-
-/** GET with GBK decoding and retry — mirrors quote-service.ts */
-async function requestQuotesText(url: string): Promise<string> {
-  const MAX_RETRIES = 2;
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const res = await requestUrl({ url, method: "GET" });
-      if (res.status === 200) {
-        const text = decodeGbk(res.arrayBuffer);
-        if (text) return text;
-      }
-      lastError = new Error(`unexpected status ${res.status}`);
-    } catch (e) {
-      lastError = e;
-    }
-    if (attempt < MAX_RETRIES) {
-      await sleep(800);
-    }
-  }
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("ETF premium fetch failed");
-}
-
-/** 腾讯行情为 GBK 编码，requestUrl 默认按 UTF-8 解码会乱码，需手动解码 */
-function decodeGbk(buffer: ArrayBuffer): string | null {
-  try {
-    return new TextDecoder("gbk").decode(buffer);
-  } catch {
-    try {
-      return new TextDecoder("utf-8", { fatal: false }).decode(buffer);
-    } catch {
-      return null;
-    }
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

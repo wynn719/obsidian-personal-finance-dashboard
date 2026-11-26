@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AccumulationStore } from "../accumulation/store";
+import type { AccumulationStore } from "../../accumulation/store";
 
 /**
  * 订阅 AccumulationStore 变化。

@@ -1,7 +1,7 @@
 import { formatCents, formatPctPlain } from "../../../accumulation/money";
 import type { CompareRow } from "../../../accumulation/types";
 import { t } from "../../../i18n";
-import { DataTable, type Column } from "../data-table";
+import { DataTable, type Column } from "../common/data-table";
 import { AccBadge } from "./accumulation-badge";
 
 interface AccumulationCompareProps {

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Notice } from "obsidian";
-import { useLayout } from "../responsive";
+import { useLayout } from "../infra/responsive";
 import { t } from "../../i18n";
-import { refreshIndexSignal } from "../../market-refresh";
-import { formatClockTime } from "../../utils";
-import { CardChip, CardHeader, CardIconButton } from "./card-header";
-import type { IndexSignalZone } from "../../models";
-import type { IndexSignalSectionProps } from "../types";
+import { refreshIndexSignal } from "../../use-cases/refresh-market-data";
+import { formatClockTime } from "../../shared/format";
+import { CardChip, CardHeader, CardIconButton } from "./common/card-header";
+import type { IndexSignalZone } from "../../domain/models";
+import type { DataStore } from "../../storage/finance-repository";
 
 /**
  * 红利低波100 年线策略信号卡（独立模块）：
@@ -136,4 +136,8 @@ export function IndexSignalSection({ store }: IndexSignalSectionProps) {
       )}
     </div>
   );
+}
+
+export interface IndexSignalSectionProps {
+  store: DataStore;
 }

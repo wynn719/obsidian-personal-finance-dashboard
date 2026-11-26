@@ -14,8 +14,8 @@ import type {
 } from "../../../accumulation/types";
 import type { AccumulationStore } from "../../../accumulation/store";
 import { t } from "../../../i18n";
-import { Icon } from "../../icon";
-import { useAccumulationData } from "../../use-accumulation-data";
+import { Icon } from "../../infra/icon";
+import { useAccumulationData } from "../../hooks/use-accumulation-data";
 import { AccumulationDetail } from "./accumulation-detail";
 import { AccumulationList } from "./accumulation-list";
 

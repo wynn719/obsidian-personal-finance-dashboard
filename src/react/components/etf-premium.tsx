@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Notice } from "obsidian";
-import { Icon } from "../icon";
+import { Icon } from "../infra/icon";
 import { t } from "../../i18n";
-import { CardChip, CardHeader, CardIconButton, CardSegment } from "./card-header";
-import { ETF_PREMIUM_THRESHOLD } from "../../etf-premium-service";
-import { refreshEtfPremiums } from "../../market-refresh";
-import { formatClockTime } from "../../utils";
-import { DataTable, type Column } from "./data-table";
-import type { EtfPremiumRow } from "../../models";
-import type { EtfPremiumSectionProps } from "../types";
+import { CardChip, CardHeader, CardIconButton, CardSegment } from "./common/card-header";
+import { ETF_PREMIUM_THRESHOLD } from "../../services/etf-premium-service";
+import { refreshEtfPremiums } from "../../use-cases/refresh-market-data";
+import { formatClockTime } from "../../shared/format";
+import { DataTable, type Column } from "./common/data-table";
+import type { EtfPremiumRow } from "../../domain/models";
+import type { DataStore } from "../../storage/finance-repository";
 
 /** 溢价率带符号格式化："+15.50%" / "-0.16%" */
 function formatSignedPct(v: number): string {
@@ -159,4 +159,8 @@ export function EtfPremiumSection({ store }: EtfPremiumSectionProps) {
       )}
     </div>
   );
+}
+
+export interface EtfPremiumSectionProps {
+  store: DataStore;
 }

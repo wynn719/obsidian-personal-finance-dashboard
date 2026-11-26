@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { formatCurrencyCompact } from "../../utils";
+import { formatCurrencyCompact } from "../../shared/format";
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import { CardHeader } from "./card-header";
-import { DataTable, type Column } from "./data-table";
-import type { CashFlowRecord } from "../../models";
-import type { CashFlowDetailsTableProps } from "../types";
+import { Icon } from "../infra/icon";
+import { CardHeader } from "./common/card-header";
+import { DataTable, type Column } from "./common/data-table";
+import type { CashFlowRecord } from "../../domain/models";
 
 type Filter = "all" | "income" | "expense";
 
@@ -131,4 +130,13 @@ export function CashFlowDetailsTable({
       )}
     </div>
   );
+}
+
+export interface CashFlowDetailsTableProps {
+  records: CashFlowRecord[];
+  maskNumbers: boolean;
+  /** True when recurring rules exist: the table alone is not the full expense picture */
+  showRecurringHint?: boolean;
+  onEdit: (record: CashFlowRecord) => void;
+  onDelete: (id: string) => Promise<void>;
 }

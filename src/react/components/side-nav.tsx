@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
-import { Icon } from "../icon";
-import { handleTabListKeyDown, tabDomId, tabPanelDomId } from "../tab-a11y";
-import type { TabItem } from "../types";
+import { Icon } from "../infra/icon";
+import { handleTabListKeyDown, tabDomId, tabPanelDomId } from "../infra/tab-a11y";
+import type { TabItem } from "./tabs";
 
 interface SideNavProps {
   value: string;

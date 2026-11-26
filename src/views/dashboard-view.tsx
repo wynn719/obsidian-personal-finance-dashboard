@@ -1,8 +1,8 @@
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
-import { DataStore } from "../data-store";
-import { FinanceCalculator } from "../calculator";
-import { FinanceSettings } from "../models";
+import { DataStore } from "../storage/finance-repository";
+import { FinanceCalculator } from "../domain/calculator";
+import { FinanceSettings } from "../domain/models";
 import { FinanceApp } from "../react/dashboard-app";
 import type { AccumulationStore } from "../accumulation/store";
 import type { FinanceFormSpec } from "../react/forms/form-registry";

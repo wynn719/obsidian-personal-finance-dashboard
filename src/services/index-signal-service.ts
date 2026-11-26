@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
-import type { IndexSignal, IndexSignalZone } from "./models";
-import { roundAmount } from "./utils";
+import type { IndexSignal, IndexSignalZone } from "../domain/models";
+import { roundAmount } from "../shared/money";
 
 /**
  * 中证红利低波动100（930955）年线策略信号服务。
@@ -310,13 +310,41 @@ export interface FetchIndexSignalOptions {
   forceHistory?: boolean;
 }
 
-interface IndexHistoryCache {
+export interface IndexHistoryCache {
   indexName: string;
   points: CsIndexPoint[];
   fetchedAt: number;
 }
 
-let historyCache: IndexHistoryCache | null = null;
+/**
+ * Cache state for the index signal service. The cached values are market-wide
+ * (index history, Xueqiu token), so the plugin shares one instance; keeping it
+ * in an object makes the clock injectable and lets a caller opt out of sharing.
+ */
+export interface IndexSignalCache {
+  history: IndexHistoryCache | null;
+  xueqiuToken: { value: string; fetchedAt: number } | null;
+  /** 首页请求成功过：既说明网络通，也可能已把 Cookie 存进 Obsidian 的会话 */
+  xueqiuHomeReady: boolean;
+  xueqiuTokenFailedAt: number;
+  /** Injectable clock (defaults to `Date.now`) */
+  now: () => number;
+}
+
+export function createIndexSignalCache(
+  now: () => number = Date.now,
+): IndexSignalCache {
+  return {
+    history: null,
+    xueqiuToken: null,
+    xueqiuHomeReady: false,
+    xueqiuTokenFailedAt: 0,
+    now,
+  };
+}
+
+/** Process-wide cache: the data is global, not vault-specific. */
+const defaultCache = createIndexSignalCache();
 
 /**
  * 拉取指数日线 + 盘中实时价并计算信号。
@@ -326,13 +354,14 @@ let historyCache: IndexHistoryCache | null = null;
  */
 export async function fetchIndexSignal(
   options: FetchIndexSignalOptions = {},
+  cache: IndexSignalCache = defaultCache,
 ): Promise<IndexSignal> {
-  const history = await loadIndexHistory(options.forceHistory === true);
+  const history = await loadIndexHistory(options.forceHistory === true, cache);
   const referenceClose = history.points[history.points.length - 1]?.close;
   // 东财优先（点位口径与官网一致），被频控再走雪球；两边都拿不到就退回官网收盘
   const quote =
     (await fetchLiveIndexQuote(referenceClose)) ??
-    (await fetchXueqiuQuote());
+    (await fetchXueqiuQuote(cache));
   const merged = mergeLiveQuote(history.points, quote);
 
   return computeIndexSignal(merged.points, history.indexName, {
@@ -341,16 +370,22 @@ export async function fetchIndexSignal(
   });
 }
 
-async function loadIndexHistory(force: boolean): Promise<IndexHistoryCache> {
+async function loadIndexHistory(
+  force: boolean,
+  cache: IndexSignalCache,
+): Promise<IndexHistoryCache> {
   if (
     !force &&
-    historyCache &&
-    Date.now() - historyCache.fetchedAt < HISTORY_TTL_MS
+    cache.history &&
+    cache.now() - cache.history.fetchedAt < HISTORY_TTL_MS
   ) {
-    return historyCache;
+    return cache.history;
   }
-  historyCache = { ...(await fetchIndexHistory()), fetchedAt: Date.now() };
-  return historyCache;
+  cache.history = {
+    ...(await fetchIndexHistory()),
+    fetchedAt: cache.now(),
+  };
+  return cache.history;
 }
 
 /** 拉取官网日线（带重试；自定义 header 失败时降级为默认头重试） */
@@ -400,20 +435,17 @@ async function fetchLiveIndexQuote(
   return null;
 }
 
-let xueqiuToken: { value: string; fetchedAt: number } | null = null;
-/** 首页请求成功过：既说明网络通，也可能已把 Cookie 存进 Obsidian 的会话 */
-let xueqiuHomeReady = false;
-let xueqiuTokenFailedAt = 0;
-
 /** 拉取雪球 token（`xq_a_token`），缓存 6 小时；失败冷却 10 分钟 */
-async function getXueqiuToken(): Promise<string | null> {
+async function getXueqiuToken(
+  cache: IndexSignalCache,
+): Promise<string | null> {
   if (
-    xueqiuToken &&
-    Date.now() - xueqiuToken.fetchedAt < XUEQIU_TOKEN_TTL_MS
+    cache.xueqiuToken &&
+    cache.now() - cache.xueqiuToken.fetchedAt < XUEQIU_TOKEN_TTL_MS
   ) {
-    return xueqiuToken.value;
+    return cache.xueqiuToken.value;
   }
-  if (Date.now() - xueqiuTokenFailedAt < XUEQIU_TOKEN_FAIL_TTL_MS) {
+  if (cache.now() - cache.xueqiuTokenFailedAt < XUEQIU_TOKEN_FAIL_TTL_MS) {
     return null;
   }
 
@@ -422,7 +454,7 @@ async function getXueqiuToken(): Promise<string | null> {
       url: XUEQIU_HOME,
       headers: { "User-Agent": BROWSER_UA },
     });
-    xueqiuHomeReady = true;
+    cache.xueqiuHomeReady = true;
     const cookies =
       res.headers?.["set-cookie"] ?? res.headers?.["Set-Cookie"] ?? "";
     const match = /xq_a_token=([^;,\s]+)/.exec(cookies);
@@ -430,19 +462,21 @@ async function getXueqiuToken(): Promise<string | null> {
       // 读不到 Set-Cookie 时仍可赌一把 Obsidian 自己的 Cookie 会话
       return null;
     }
-    xueqiuToken = { value: match[1], fetchedAt: Date.now() };
+    cache.xueqiuToken = { value: match[1], fetchedAt: cache.now() };
     return match[1];
   } catch (e) {
     console.warn("Finance Dashboard: Xueqiu token fetch failed", e);
-    xueqiuTokenFailedAt = Date.now();
+    cache.xueqiuTokenFailedAt = cache.now();
     return null;
   }
 }
 
 /** 雪球盘中快照（东财被频控时的兜底）；失败同样返回 null */
-async function fetchXueqiuQuote(): Promise<IndexLiveQuote | null> {
-  const token = await getXueqiuToken();
-  if (!token && !xueqiuHomeReady) return null;
+async function fetchXueqiuQuote(
+  cache: IndexSignalCache,
+): Promise<IndexLiveQuote | null> {
+  const token = await getXueqiuToken(cache);
+  if (!token && !cache.xueqiuHomeReady) return null;
 
   try {
     const res = await requestUrl({
@@ -455,9 +489,9 @@ async function fetchXueqiuQuote(): Promise<IndexLiveQuote | null> {
     });
     if (res.status !== 200) {
       // token 过期 / 会话里没有 Cookie（雪球回 400016）：清缓存并冷却，别每次刷新都白跑
-      xueqiuToken = null;
-      xueqiuHomeReady = false;
-      xueqiuTokenFailedAt = Date.now();
+      cache.xueqiuToken = null;
+      cache.xueqiuHomeReady = false;
+      cache.xueqiuTokenFailedAt = cache.now();
       console.warn(`Finance Dashboard: Xueqiu quote status ${res.status}`);
       return null;
     }

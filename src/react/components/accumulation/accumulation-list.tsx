@@ -8,9 +8,10 @@ import type {
   PlanStatus,
 } from "../../../accumulation/types";
 import { t } from "../../../i18n";
-import { Icon } from "../../icon";
+import { Icon } from "../../infra/icon";
 import { FormPage } from "../../forms/form-page";
-import { DataTable, type Column } from "../data-table";
+import { CardChip, CardHeader, CardIconButton } from "../common/card-header";
+import { DataTable, type Column } from "../common/data-table";
 import { AccBadge } from "./accumulation-badge";
 import { AccProgress } from "./accumulation-progress";
 import { assetTypeLabel, marketLabel } from "./labels";

@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Notice } from "obsidian";
-import { DividendRecord } from "../../models";
-import { generateId, getCurrentDate } from "../../utils";
-import { DataStore } from "../../data-store";
+import { getCurrentDate } from "../../shared/dates";
+import { saveDividend } from "../../use-cases/dividend";
 import { t } from "../../i18n";
-import type { DividendFormProps } from "../types";
+import { runCommand } from "../command-feedback";
+import type { DataStore } from "../../storage/finance-repository";
+import type { DividendRecord } from "../../domain/models";
 
 export function DividendForm({
   store,
@@ -28,36 +28,16 @@ export function DividendForm({
   }, [store]);
 
   const handleSubmit = async () => {
-    if (!date) {
-      new Notice(t("modal.dividend.invalidDate"));
-      return;
-    }
-    if (!stockName.trim()) {
-      new Notice(t("modal.dividend.invalidStockName"));
-      return;
-    }
-    const amountNum = parseFloat(amount);
-    if (!amount || isNaN(amountNum) || amountNum <= 0) {
-      new Notice(t("modal.dividend.invalidAmount"));
-      return;
-    }
-
-    const record: DividendRecord = {
-      id: existingRecord?.id ?? generateId(),
-      date,
-      stockName: stockName.trim(),
-      amount: amountNum,
-      note: note || undefined,
-    };
-
-    if (existingRecord) {
-      await store.updateDividend(record);
-    } else {
-      await store.addDividend(record);
-    }
-
-    new Notice(t("modal.dividend.saved"));
-    onClose();
+    const saved = await runCommand(
+      saveDividend(store, {
+        existing: existingRecord,
+        date,
+        stockName,
+        amount,
+        note,
+      }),
+    );
+    if (saved) onClose();
   };
 
   return (
@@ -119,4 +99,12 @@ export function DividendForm({
       </button>
     </div>
   );
+}
+
+export interface DividendFormProps {
+  store: DataStore;
+  existingRecord?: DividendRecord;
+  /** Default date for a new record (the selected period's end) */
+  defaultDate?: string;
+  onClose: () => void;
 }

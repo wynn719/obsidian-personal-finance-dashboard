@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "../icon";
+import { Icon } from "../../infra/icon";
 
 /**
  * 卡片头部：全端唯一规格（基准 = 红利低波信号卡）。

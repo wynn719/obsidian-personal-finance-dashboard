@@ -387,19 +387,47 @@ requireConfirmDefault: true
 ```
 src/
 ├── main.ts                     # Plugin entry point & lifecycle
-├── data-store.ts               # Year files + Misc.md (holdings, recurring rules & signal caches)
-├── calculator.ts               # Pure computation layer for the yearly data
-├── quote-service.ts            # Live quotes + FX rates (batched, qt.gtimg.cn)
-├── index-signal-service.ts     # MA250 strategy signal (csindex.com.cn)
-├── etf-premium-service.ts      # Nasdaq/S&P QDII ETF premiums (qt.gtimg.cn)
-├── dividend-yield-service.ts   # TTM dividend yields (East Money + quotes)
-├── holdings-tracker.ts         # Pure holdings tracker math (return + sorting)
-├── market-refresh.ts           # Single entry point for the four remote refreshes
-├── market-code.ts              # A-share exchange prefix table
-├── models.ts                   # TypeScript interfaces & defaults
 ├── settings.ts                 # Obsidian settings tab
-├── i18n.ts                     # Internationalization (en/zh)
-├── utils.ts                    # Formatting & helper utilities
+├── domain/                     # Pure logic, no obsidian import
+│   ├── models.ts               # Types & default settings
+│   ├── period.ts               # MonthRange math & period presets
+│   ├── recurring.ts            # Recurring rule expansion
+│   ├── calculator.ts           # Period metrics + view models
+│   ├── valuation.ts            # FX conversion + holding market value
+│   ├── finance-reader.ts       # Read interface the calculator depends on
+│   ├── market-code.ts          # A-share exchange prefix table
+│   └── holdings-tracker.ts     # Pure holdings tracker math (return + sorting)
+├── services/                   # Remote market data (network at the edge)
+│   ├── quote-service.ts        # Live quotes + FX rates (qt.gtimg.cn)
+│   ├── index-signal-service.ts # MA250 strategy signal (csindex.com.cn)
+│   ├── etf-premium-service.ts  # Nasdaq/S&P QDII ETF premiums (qt.gtimg.cn)
+│   └── dividend-yield-service.ts # TTM dividend yields (East Money + quotes)
+├── storage/                    # Vault IO & Markdown formats
+│   ├── finance-markdown.ts     # Year files: Markdown ⇄ FinanceData
+│   ├── misc-markdown.ts        # Misc.md: Markdown ⇄ MiscData
+│   └── finance-repository.ts   # DataStore: year files, Misc, file watching
+├── net/
+│   └── http.ts                 # GBK GET + retry (shared by quote services)
+├── use-cases/                  # Validated write commands + refresh orchestration
+│   ├── result.ts               # CommandResult + ok/fail (translation keys)
+│   ├── validation.ts           # Field-level checks
+│   ├── cash-flow.ts            # save / delete cash flow
+│   ├── dividend.ts             # save dividend
+│   ├── recurring-expense.ts    # save / delete recurring rule
+│   ├── holding.ts              # save / delete holding
+│   ├── snapshot.ts             # save asset snapshot
+│   ├── month.ts                # deleteMonth (both halves, partial-failure aware)
+│   └── refresh-market-data.ts  # fetch all four remote sources, write to Misc.md
+├── shared/                     # Dependency-free helpers (no domain rules)
+│   ├── ids.ts                  # generateId
+│   ├── money.ts                # roundAmount (single rounding boundary)
+│   ├── dates.ts                # current month / date / year
+│   └── format.ts               # locale-aware display formatting
+├── locales/                    # Translation data (en / zh)
+│   ├── types.ts                # TranslationStrings key contract
+│   ├── en.ts
+│   └── zh.ts
+├── i18n.ts                     # t() / locale switching (thin runtime)
 ├── accumulation/               # Position tracker — pure TS, no obsidian import
 │   ├── types.ts                # Plan / stage / trade / price models (integer cents)
 │   ├── money.ts                # Cent arithmetic & comma-free formatting
@@ -412,17 +440,21 @@ src/
 │   └── stats.ts                # Portfolio review statistics (batch 2, placeholder)
 ├── react/                      # Preact UI layer
 │   ├── dashboard-app.tsx       # Top-level dashboard component & tab state
-│   ├── responsive.tsx          # Container-driven layout (LayoutProvider / useLayout)
-│   ├── masonry.tsx             # Desktop masonry grid (measured row spans)
-│   ├── use-finance-data.ts     # Yearly store subscription hook
-│   ├── use-accumulation-data.ts# Accumulation store subscription hook
-│   ├── chart.tsx               # Chart.js wrappers
-│   ├── holdings-chart.tsx      # Holdings treemap
-│   ├── components/             # Tabs, generic DataTable, metric cards, market signals,
-│   │                           #   and components/accumulation/* (card, list, detail, timeline…)
-│   ├── forms/                  # Snapshot / cash flow / recurring / dividend / holding / accumulation forms
-│   │                           #   + form-page (secondary page shell) & form-registry (shared spec)
-│   └── hooks/                  # use-quote-refresh
+│   ├── command-feedback.ts     # CommandResult → Notice (the only place)
+│   ├── infra/                  # Framework-level UI plumbing (no business rules)
+│   │   ├── chart.tsx           # Chart.js wrappers
+│   │   ├── holdings-chart.tsx  # Holdings treemap
+│   │   ├── masonry.tsx         # Desktop masonry grid (measured row spans)
+│   │   ├── responsive.tsx      # Container-driven layout (LayoutProvider / useLayout)
+│   │   ├── tab-a11y.ts         # APG tabs keyboard handling & id helpers
+│   │   └── icon.tsx            # Obsidian icon wrapper
+│   ├── hooks/                  # use-finance-data / use-accumulation-data /
+│   │                           #   use-dashboard-period / use-quote-refresh
+│   ├── components/             # Feature components; each props interface lives in its file
+│   │   ├── common/             # card-header, data-table (shared primitives)
+│   │   └── accumulation/       # card, list, detail, timeline, trades…
+│   └── forms/                  # Snapshot / cash flow / recurring / dividend / holding / accumulation
+│                               #   + form-page (secondary page shell) & form-registry (shared spec)
 └── views/
     └── dashboard-view.tsx      # ItemView shell (createRoot mount)
 ```

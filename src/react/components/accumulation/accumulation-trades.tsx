@@ -1,8 +1,8 @@
 import { formatCents, formatPrice } from "../../../accumulation/money";
 import type { AccumulationTrade } from "../../../accumulation/types";
 import { t } from "../../../i18n";
-import { Icon } from "../../icon";
-import { DataTable, type Column } from "../data-table";
+import { Icon } from "../../infra/icon";
+import { DataTable, type Column } from "../common/data-table";
 import { tradeSideLabel } from "./labels";
 
 interface AccumulationTradesProps {

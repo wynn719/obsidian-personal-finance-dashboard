@@ -1,8 +1,8 @@
-import type { DataStore } from "./data-store";
-import { fetchIndexSignal } from "./index-signal-service";
-import { fetchDividendYields } from "./dividend-yield-service";
-import { fetchEtfPremiums } from "./etf-premium-service";
-import { fetchQuotes } from "./quote-service";
+import type { DataStore } from "../storage/finance-repository";
+import { fetchIndexSignal } from "../services/index-signal-service";
+import { fetchDividendYields } from "../services/dividend-yield-service";
+import { fetchEtfPremiums } from "../services/etf-premium-service";
+import { fetchQuotes } from "../services/quote-service";
 
 /**
  * 四项远程数据的统一拉取入口。

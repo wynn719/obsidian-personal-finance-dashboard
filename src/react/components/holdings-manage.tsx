@@ -2,9 +2,8 @@ import { useFinanceData } from "../hooks/use-finance-data";
 import { HoldingsTable } from "./holdings-table";
 import { deleteHolding } from "../../use-cases/holding";
 import { runCommand } from "../command-feedback";
-import { Icon } from "../infra/icon";
-import { formatClockTime } from "../../shared/format";
 import { t } from "../../i18n";
+import { PageAction } from "./common/page-actions";
 import type { DataStore } from "../../storage/finance-repository";
 import type { FinanceCalculator } from "../../domain/calculator";
 import type { StockHolding } from "../../domain/models";
@@ -47,46 +46,36 @@ export interface HoldingsManageProps {
 }
 
 export interface HoldingsManageActionsProps {
-  /** Latest successful quote refresh, ISO timestamp */
-  lastQuoteTime?: string;
   refreshing: boolean;
   onRefresh: () => void;
   onAddHolding: () => void;
 }
 
 /**
- * 持仓明细页的标题右侧操作：更新时间 + 刷新行情 + 添加持仓。
- * 由 FinanceApp 塞进 FormPage 的 `actions` 槽，和「返回 - 标题」同一行。
+ * 持仓明细页的标题右侧操作：刷新行情 + 添加持仓。
+ * 由 FinanceApp 塞进 FormPage 的 `actions` 槽，和「返回 - 标题 - 更新时间」
+ * 同一行；「更新于」不再混在按钮里，走 FormPage 的 `meta` 槽。
  */
 export function HoldingsManageActions({
-  lastQuoteTime,
   refreshing,
   onRefresh,
   onAddHolding,
 }: HoldingsManageActionsProps) {
   return (
     <>
-      {lastQuoteTime ? (
-        <span className="finance-quote-time">
-          {t("holdings.quoteUpdatedAt", {
-            time: formatClockTime(lastQuoteTime),
-          })}
-        </span>
-      ) : null}
-      <button
-        className={`finance-btn${refreshing ? " finance-btn-active" : ""}`}
+      <PageAction
+        icon="refresh-cw"
+        label={t("holdings.btn.refreshQuotes")}
         onClick={onRefresh}
         disabled={refreshing}
-        title={t("holdings.btn.refreshQuotes")}
-      >
-        <Icon name="refresh-cw" />
-      </button>
-      <button className="finance-btn finance-btn-cta" onClick={onAddHolding}>
-        <Icon name="plus" />
-        <span className="finance-btn-label">
-          {t("holdings.btn.addHolding")}
-        </span>
-      </button>
+        spinning={refreshing}
+      />
+      <PageAction
+        variant="primary"
+        icon="plus"
+        label={t("holdings.btn.addHolding")}
+        onClick={onAddHolding}
+      />
     </>
   );
 }

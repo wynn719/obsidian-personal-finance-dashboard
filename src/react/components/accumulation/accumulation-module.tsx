@@ -16,6 +16,7 @@ import type { AccumulationStore } from "../../../accumulation/store";
 import { t } from "../../../i18n";
 import { Icon } from "../../infra/icon";
 import { useAccumulationData } from "../../hooks/use-accumulation-data";
+import { FormPage } from "../../forms/form-page";
 import { AccumulationDetail } from "./accumulation-detail";
 import { AccumulationList } from "./accumulation-list";
 
@@ -80,11 +81,9 @@ export function AccumulationModule({
     if (!plan) {
       return (
         <div className="finance-acc-module">
-          <p className="finance-empty">{t("acc.list.empty")}</p>
-          <button className="finance-btn" onClick={onBack}>
-            <Icon name="arrow-left" />
-            <span className="finance-btn-label">{t("acc.btn.back")}</span>
-          </button>
+          <FormPage bare title={t("acc.list.title")} onBack={onBack}>
+            <p className="finance-empty">{t("acc.list.empty")}</p>
+          </FormPage>
         </div>
       );
     }

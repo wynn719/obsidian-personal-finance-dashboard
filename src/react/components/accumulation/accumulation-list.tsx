@@ -12,6 +12,7 @@ import { Icon } from "../../infra/icon";
 import { FormPage } from "../../forms/form-page";
 import { CardChip, CardHeader, CardIconButton } from "../common/card-header";
 import { DataTable, type Column } from "../common/data-table";
+import { PageAction } from "../common/page-actions";
 import { AccBadge } from "./accumulation-badge";
 import { AccProgress } from "./accumulation-progress";
 import { assetTypeLabel, marketLabel } from "./labels";
@@ -189,10 +190,12 @@ export function AccumulationList({
       title={t("acc.list.title")}
       onBack={onBack}
       actions={
-        <button className="finance-btn finance-btn-cta" onClick={onCreate}>
-          <Icon name="plus" />
-          <span className="finance-btn-label">{t("acc.btn.new")}</span>
-        </button>
+        <PageAction
+          variant="primary"
+          icon="plus"
+          label={t("acc.btn.new")}
+          onClick={onCreate}
+        />
       }
     >
       <div className="finance-acc-filters">

@@ -53,6 +53,7 @@ import { deleteRecurringExpense } from "../use-cases/recurring-expense";
 import { runCommand } from "./command-feedback";
 import { defaultDateInRange } from "../domain/period";
 import { getCurrentDate } from "../shared/dates";
+import { formatClockTime } from "../shared/format";
 import type { DataStore } from "../storage/finance-repository";
 import type { FinanceCalculator } from "../domain/calculator";
 import type { FinanceSettings } from "../domain/models";
@@ -407,16 +408,22 @@ function FinanceAppContent({
   // 大屏下外层是固定高度的滚动容器，长页在右侧容器内滚动。
   // 表单与建仓列表 / 详情走同一个分支，外壳统一由 FormPage 提供。
   if (activePage) {
-    // 持仓明细把刷新 / 新增放进标题右侧；其余二级页沿用无动作的工具条
+    // 持仓明细把刷新 / 新增放进标题右侧；其余二级页沿用无动作的工具条。
+    // 「更新于」是次要信息，走 FormPage 的 meta 槽，不混进按钮簇。
     const pageActions =
       !isAccPage(activePage) && activePage.kind === "holdings" ? (
         <HoldingsManageActions
-          lastQuoteTime={lastQuoteTime}
           refreshing={refreshing}
           onRefresh={refreshQuotes}
           onAddHolding={() => requestForm({ kind: "holding" })}
         />
       ) : null;
+    const pageMeta =
+      !isAccPage(activePage) && activePage.kind === "holdings" && lastQuoteTime
+        ? t("holdings.quoteUpdatedAt", {
+            time: formatClockTime(lastQuoteTime),
+          })
+        : null;
 
     return (
       <div
@@ -451,6 +458,7 @@ function FinanceAppContent({
           <FormPage
             title={financeFormTitle(activePage)}
             onBack={closePage}
+            meta={pageMeta}
             actions={pageActions}
           >
             {renderFinanceForm(activePage, formDeps, closePage)}

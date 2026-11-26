@@ -1603,6 +1603,14 @@
   align-items: center;
   gap: var(--fd-space-2);
   min-width: 0;
+  /* 工具条常驻滚动区顶部：长表单 / 长表格滚到中段仍能返回。
+     下方的 padding 把页面内容间距一起涂成页面底色，避免内容从缝里穿过。 */
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding-bottom: var(--fd-space-3);
+  margin-bottom: calc(var(--fd-space-3) * -1);
+  background: var(--fd-page-bg);
 }
 
 .finance-form-page .finance-form-page-back {
@@ -1631,6 +1639,7 @@
 }
 
 .finance-form-page-title {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1640,19 +1649,135 @@
   letter-spacing: -0.01em;
 }
 
+/* 标题旁的状态胶囊（建仓详情：计划状态）。与 CardHeader 的 chips 同一语义：
+   描述标题本身，不参与右侧动作簇。 */
+.finance-form-page-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fd-space-1);
+  flex: 0 0 auto;
+}
+
+/* 标题 / 胶囊之后吃掉剩余空间，把元信息与动作稳定推到右侧 */
+.finance-form-page-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 靠右的次要信息（持仓明细：行情更新时间）。与动作同一行，排在动作左侧；
+   mobile 隐藏，把宽度让给标题与动作（与原「更新于」在手机隐藏的行为一致）。 */
+.finance-form-page-meta {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: var(--fd-meta-font);
+  white-space: nowrap;
+}
+
+/* 手机工具条只保留「返回 - 标题 - 动作」：更新时间让位给标题，
+   与原 .finance-quote-time 的手机隐藏行为一致。 */
+[data-layout="mobile"] .finance-form-page-meta {
+  display: none;
+}
+
+/* 手机宽度更紧：工具条内部间距收到 4px，给标题 / 状态胶囊留出空间 */
+[data-layout="mobile"] .finance-form-page-toolbar {
+  gap: var(--fd-space-1);
+}
+
 /* 建仓详情的代码胶囊跟在标题后面，保持同一行 */
 .finance-form-page-title .finance-holding-symbol {
   margin-left: 6px;
   vertical-align: middle;
 }
 
-/* 本页动作（建仓详情：状态徽标 + 编辑 / 归档 / 删除）靠右 */
+/* 本页动作簇：所有按钮同高 36px，与「返回」按钮对齐；图标态固定 36×36 */
 .finance-form-page-actions {
   display: inline-flex;
   align-items: center;
   gap: var(--fd-space-1);
-  margin-left: auto;
   flex: 0 0 auto;
+}
+
+/* 二级页动作按钮的唯一规格。不复用 .finance-btn / .finance-btn-small：
+   前者会被 .finance-acc-module 压成 26px，后者是 22px 的表格行内控件。 */
+.finance-form-page-actions .finance-page-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--fd-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--fd-transition-fast),
+    border-color var(--fd-transition-fast), color var(--fd-transition-fast);
+}
+
+.finance-form-page-actions .finance-page-action:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.finance-form-page-actions .finance-page-action:active {
+  background: var(--background-modifier-hover);
+}
+
+.finance-form-page-actions .finance-page-action:focus-visible {
+  outline: 2px solid var(--fd-accent);
+  outline-offset: 2px;
+}
+
+.finance-form-page-actions .finance-page-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+}
+
+/* 每页最多一个主操作：新建计划 / 添加持仓 */
+.finance-form-page-actions .finance-page-action-primary {
+  width: auto;
+  min-width: 0;
+  padding: 0 var(--fd-space-3);
+  background: var(--fd-accent-strong);
+  border-color: var(--fd-accent-strong);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-form-page-actions .finance-page-action-primary:hover {
+  background: var(--fd-accent);
+  border-color: var(--fd-accent);
+  color: var(--fd-accent-contrast);
+}
+
+.finance-form-page-actions .finance-page-action-primary:disabled:hover {
+  background: var(--fd-accent-strong);
+  border-color: var(--fd-accent-strong);
+}
+
+/* 删除：hover / focus 才转负向色，静态不与普通动作抢注意力 */
+.finance-form-page-actions .finance-page-action.is-danger:hover {
+  background: var(--fd-negative-bg);
+  color: var(--fd-negative);
+}
+
+.finance-form-page-actions .finance-page-action.is-danger:focus-visible {
+  outline-color: var(--fd-negative);
 }
 
 /* bare 二级页的内容区：内容自带卡片，这里不再加内边距与白底卡 */
@@ -2172,12 +2297,8 @@
   padding-top: var(--fd-space-4);
 }
 
-/* 带本页动作的工具条全端保持「返回 - 标题 - 操作」单行：
-   标题吃掉剩余宽度，过长时按 base 规则省略；动作始终停在右侧。
-   不再按 mobile 把标题提到首行——那会读成「标题 / 返回 + 操作」。 */
-.finance-form-page-toolbar:has(.finance-form-page-actions) .finance-form-page-title {
-  flex: 1 1 auto;
-}
+/* 工具条全端保持单行：返回 · 标题 · 胶囊 · 剩余空间 · 元信息 · 动作。
+   标题空间不足时省略，动作簇不换行。 */
 
 /* 视图容器本身也染同一灰底，否则 contentEl 之外的边距仍是主题底色 */
 .workspace-leaf-content[data-type="finance-dashboard-view"] .view-content {
@@ -2708,8 +2829,18 @@
   .finance-card-btn,
   .finance-fab,
   .finance-fab-menu,
-  .finance-fab-scrim {
+  .finance-fab-scrim,
+  .finance-form-page-back,
+  .finance-form-page-actions {
     display: none !important;
+  }
+
+  /* 打印二级页时保留标题，但去掉返回 / 动作与吸顶底色 */
+  .finance-form-page-toolbar {
+    position: static;
+    padding: 0;
+    margin: 0;
+    background: none;
   }
 
   /* 打印时去掉卡片阴影，改用细描边划界 */

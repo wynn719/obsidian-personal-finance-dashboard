@@ -22,6 +22,7 @@ import { Icon } from "../../infra/icon";
 import { FormPage } from "../../forms/form-page";
 import { CardChip, CardHeader, CardIconButton } from "../common/card-header";
 import { DataTable, type Column } from "../common/data-table";
+import { PageAction } from "../common/page-actions";
 import { AccBadge } from "./accumulation-badge";
 import { AccumulationCompare } from "./accumulation-compare";
 import { AccumulationPriceInline } from "./accumulation-price-inline";
@@ -268,32 +269,28 @@ export function AccumulationDetail({
           <span className="finance-holding-symbol">{plan.symbol}</span>
         </>
       }
+      titleText={`${plan.name} ${plan.symbol}`}
+      chips={<AccBadge status={status} kind="plan" />}
       actions={
         <>
-          <AccBadge status={status} kind="plan" />
-          <button
-            className="finance-btn-small"
+          <PageAction
+            icon="pencil"
+            label={t("acc.action.editPlan")}
             onClick={() => onEditPlan(plan)}
-            title={t("acc.action.editPlan")}
             disabled={broken}
-          >
-            <Icon name="pencil" />
-          </button>
-          <button
-            className="finance-btn-small"
+          />
+          <PageAction
+            icon="archive"
+            label={t("acc.action.archive")}
             onClick={handleArchive}
-            title={t("acc.action.archive")}
             disabled={broken}
-          >
-            <Icon name="archive" />
-          </button>
-          <button
-            className="finance-btn-small"
+          />
+          <PageAction
+            icon="trash-2"
+            label={t("acc.action.delete")}
             onClick={handleDelete}
-            title={t("acc.action.delete")}
-          >
-            <Icon name="trash-2" />
-          </button>
+            danger
+          />
         </>
       }
     >

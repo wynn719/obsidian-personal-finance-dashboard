@@ -202,11 +202,6 @@ export function HomeHeader({ actions }: HomeHeaderProps) {
  * 桌面页头按数组顺序渲染图标按钮；移动端 FAB 会把它渲染成带文字的快捷操作，
  * 并把 `utility`（金额遮罩）稳定排到菜单末尾。顺序只在这里维护，避免两处漂移。
  */
-/**
- * 页头 / FAB 共用的一份操作定义。
- * 桌面页头按数组顺序渲染图标按钮；移动端 FAB 会把它渲染成带文字的快捷操作，
- * 并把 `utility`（金额遮罩）稳定排到菜单末尾。顺序只在这里维护，避免两处漂移。
- */
 export interface DashboardAction {
   key: string;
   /** Obsidian 图标名 */

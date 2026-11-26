@@ -101,7 +101,8 @@
   --fd-bar: #dde1e7;
   /* 分段控件「选中块」表面色。浅色 = 白卡；深色不能用 --background-primary——
      它在暗色主题里比轨道更暗，选中块会像被按下去的凹槽（见 .theme-dark 覆盖）。 */
-  --fd-segment-active-bg: var(--background-primary);
+  /* Obsidian 在 body 上定义 --background-primary，:root 取不到，必须给 fallback */
+  --fd-segment-active-bg: var(--background-primary, #ffffff);
   --fd-segment-active-shadow: var(--fd-shadow-sm);
 
   /* 间距（8px 基） */
@@ -2200,17 +2201,11 @@
   padding-top: var(--fd-space-4);
 }
 
-/* 带本页动作的工具条在窄屏折两行：标题独占一行，返回 + 动作在下一行。
-   建仓详情是「徽标 + 编辑 / 归档 / 删除」，和标题挤一行会把计划名压成省略号。 */
-[data-layout="mobile"] .finance-form-page-toolbar:has(.finance-form-page-actions) {
-  flex-wrap: wrap;
-}
-
-[data-layout="mobile"]
-  .finance-form-page-toolbar:has(.finance-form-page-actions)
-  .finance-form-page-title {
-  order: -1;
-  width: 100%;
+/* 带本页动作的工具条全端保持「返回 - 标题 - 操作」单行：
+   标题吃掉剩余宽度，过长时按 base 规则省略；动作始终停在右侧。
+   不再按 mobile 把标题提到首行——那会读成「标题 / 返回 + 操作」。 */
+.finance-form-page-toolbar:has(.finance-form-page-actions) .finance-form-page-title {
+  flex: 1 1 auto;
 }
 
 /* 视图容器本身也染同一灰底，否则 contentEl 之外的边距仍是主题底色 */

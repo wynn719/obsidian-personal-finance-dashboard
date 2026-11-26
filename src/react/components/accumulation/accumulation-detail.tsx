@@ -17,7 +17,14 @@ import type {
   PlanAdjustment,
 } from "../../../accumulation/types";
 import type { AccumulationStore } from "../../../accumulation/store";
+import type { EtfPremiumRow } from "../../../domain/models";
 import { t } from "../../../i18n";
+import {
+  ETF_PREMIUM_WARN_PCT,
+  findEtfPremium,
+  isPremiumHigh,
+} from "../../../shared/etf-premium";
+import { formatPercent } from "../../../shared/format";
 import { Icon } from "../../infra/icon";
 import { FormPage } from "../../forms/form-page";
 import { CardChip, CardHeader, CardIconButton } from "../common/card-header";
@@ -35,6 +42,8 @@ interface AccumulationDetailProps {
   store: AccumulationStore;
   plan: AccumulationPlan;
   maskNumbers: boolean;
+  /** 缓存的场内 ETF 溢价（Misc.md）；没有拉到过就是空数组 */
+  premiums: EtfPremiumRow[];
   onEditPlan: (plan: AccumulationPlan) => void;
   onOpenTrade: (planId: string, trade?: AccumulationTrade) => void;
   onBack: () => void;
@@ -112,6 +121,7 @@ export function AccumulationDetail({
   store,
   plan,
   maskNumbers,
+  premiums,
   onEditPlan,
   onOpenTrade,
   onBack,
@@ -126,6 +136,8 @@ export function AccumulationDetail({
   const drawdown = computeDrawdown(plan);
   const status = derivePlanStatus(plan, views);
   const broken = store.isBroken(plan.id);
+  const premium = findEtfPremium(premiums, plan.symbol);
+  const premiumHigh = isPremiumHigh(premium);
 
   const stageLabelOf = (stageOrder: number | null) => {
     if (stageOrder === null) return "—";
@@ -367,6 +379,23 @@ export function AccumulationDetail({
                 {mask(formatCents(next.remainingBudgetCents))}
               </span>
             </div>
+
+            {premium ? (
+              <p className={`finance-acc-premium ${premiumHigh ? "is-warning" : ""}`}>
+                <Icon name={premiumHigh ? "alert-triangle" : "info"} />
+                <span>
+                  {t(
+                    premiumHigh ? "acc.detail.premiumHigh" : "acc.detail.premiumNormal",
+                    {
+                      pct: formatPercent(premium.premium),
+                      threshold: ETF_PREMIUM_WARN_PCT,
+                    },
+                  )}
+                  {" · "}
+                  {t("acc.detail.premiumUpdated", { date: premium.updatedAt.slice(0, 10) })}
+                </span>
+              </p>
+            ) : null}
 
             <div className="finance-acc-next-actions">
               {next.needsManualConfirm ? (

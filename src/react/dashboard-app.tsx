@@ -436,6 +436,7 @@ function FinanceAppContent({
             store={accumulationStore}
             screen={activePage.screen}
             maskNumbers={maskNumbers}
+            premiums={store.getEtfPremiums()}
             holdings={holdings}
             fxReferenceRates={settings.fxReferenceRates}
             filter={accFilter}

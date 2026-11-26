@@ -164,6 +164,7 @@ export function renderFinanceForm(
         <AccumulationPlanForm
           store={accumulationStore}
           existingPlan={spec.plan}
+          premiums={store.getEtfPremiums()}
           onClose={onClose}
         />
       );
@@ -174,6 +175,7 @@ export function renderFinanceForm(
           planId={spec.planId}
           defaultStageOrder={spec.defaultStageOrder}
           existingTrade={spec.trade}
+          premiums={store.getEtfPremiums()}
           onClose={onClose}
         />
       );

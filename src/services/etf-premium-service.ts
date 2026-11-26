@@ -2,6 +2,7 @@ import { marketPrefixFor } from "../domain/market-code";
 import { fetchTextWithRetry } from "../net/http";
 import type { EtfPremiumRow } from "../domain/models";
 import { roundAmount } from "../shared/money";
+import { ETF_PREMIUM_WARN_PCT } from "../shared/etf-premium";
 
 /**
  * 场内纳指/标普 QDII ETF 低溢价监控服务。
@@ -43,8 +44,8 @@ export const ETF_PREMIUM_LIST: EtfDef[] = [
   { code: "513500", fee: 0.8 }, // 标普500ETF博时
 ];
 
-/** 低溢价阈值（%）：溢价率 ≤ 3% 视为可关注标的 */
-export const ETF_PREMIUM_THRESHOLD = 3;
+/** 低溢价阈值（%）：溢价率 ≤ 3% 视为可关注标的（与建仓模块共用一条线） */
+export const ETF_PREMIUM_THRESHOLD = ETF_PREMIUM_WARN_PCT;
 
 const QUOTE_API = "https://qt.gtimg.cn/q=";
 

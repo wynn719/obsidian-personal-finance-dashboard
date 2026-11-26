@@ -3147,6 +3147,26 @@
   color: var(--text-muted);
 }
 
+/* 场内 QDII 溢价：数据来自 Misc.md 的缓存（手动刷新），只提示不拦截 */
+.finance-acc-premium {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fd-space-1);
+  margin: 0;
+  font-size: var(--fd-meta-font);
+  color: var(--text-muted);
+}
+
+.finance-acc-premium svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.finance-acc-premium.is-warning {
+  color: var(--fd-warning);
+}
+
 /* — 阶段时间线 — */
 .finance-acc-timeline {
   position: relative;
@@ -3451,6 +3471,26 @@
   margin-left: auto;
 }
 
+/* 模板选择器：紧凑高度，别把「套用模板 / 添加阶段」挤到第二行。
+   选择器在 .finance-form-surface 里默认 flex:1 + 40px 高，这里按内容收窄。 */
+.finance-form-page .finance-form-surface .finance-acc-preset-select,
+.finance-acc-stage-toolbar .finance-acc-preset-select {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 170px;
+  height: var(--fd-control-size);
+  min-height: 0;
+  padding: 0 var(--fd-space-2);
+  font-size: var(--fd-meta-font);
+}
+
+.finance-acc-stage-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .finance-acc-stage-editor {
   display: flex;
   flex-direction: column;
@@ -3542,6 +3582,16 @@
 
 [data-layout="mobile"] .finance-acc-usage {
   flex-wrap: wrap;
+}
+
+/* 手机端模板工具条：档位说明占一整行，选择器 + 两个按钮放下一行 */
+[data-layout="mobile"] .finance-acc-stage-toolbar {
+  flex-wrap: wrap;
+}
+
+[data-layout="mobile"] .finance-acc-stage-hint {
+  flex: 1 0 100%;
+  white-space: normal;
 }
 
 /* 超投/超额：用警示色，别跟「跌绿」混为一谈 */

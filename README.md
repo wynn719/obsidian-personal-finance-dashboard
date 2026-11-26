@@ -101,13 +101,14 @@ The build card on the workbench, after the MA250 signal and ETF premium monitor.
 | **Stage** | One entry: initial buy, add-on-dip, or right-side confirmation |
 | **Trigger mode** | `drawdown` — `reference price × (1 − drop%)`; `target` — an explicit price. Both parameters are kept, so switching modes never loses data |
 | **Amount strategy** | `fixed` (equal split), `increasing` (linear ramp), or `custom` |
-| **Template** | One click fills 0 / −8 / −15 / −25 / −35 % plus a right-side confirmation stage |
+| **Template** | Two presets: `Broad index` (0 / −6 / −12 / −18 / −25 %, front-loaded, no right-side confirm, default for everything except single stocks) and `Dividend / single stock` (0 / −8 / −15 / −25 / −35 % plus a +4 % right-side confirm, the default for stocks). One click fills the stages; existing stages are confirmed before being replaced |
 
 Budget validation is live: allocated, unallocated, and each stage's share are recomputed on every keystroke. Unallocated budget is allowed — it does not have to be distributed.
 
 **Detail page** — ten metrics on top (budget, invested, remaining, usage, shares, average cost, current price, market value, unrealized P&L and its rate), then:
 
 - **Next entry** — stage, trigger price, current price, distance (below/above), planned amount, remaining budget. Reaching the trigger is highlighted, but it is **not** a buy signal: record a trade, adjust the amount, or skip the stage yourself. Right-side confirmation only ever triggers on an explicit “mark confirmed”, never on a price rise.
+- **On-exchange premium hint** — when the symbol is on the premium watchlist (513500 / 513650 / 159612 / 159655 etc.), "Next Entry" shows the cached premium. Above 3 % it warns that the trigger price does not mean the index has fallen that far, and asks for confirmation when recording a buy. Data comes from the last refresh of the workbench "ETF premium monitor"; no extra request is made.
 - **Stage timeline** — planned vs actual per stage, status (pending / triggered / partial / done / skipped / void), trade date
 - **Plan vs actual** — per-stage planned, actual, deviation, and share of budget, including a row for trades not assigned to any stage
 - **Trades** — add / edit / delete; amount auto-computes from price × quantity but stays editable; fees count towards the budget

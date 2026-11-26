@@ -2,7 +2,14 @@ import { useMemo, useState } from "react";
 import { Notice } from "obsidian";
 import { computeTriggerPrice } from "../../accumulation/calc";
 import { formatCents, formatPct, formatPctPlain, formatPrice, parseMoneyToCents, parseNumber } from "../../accumulation/money";
-import { applyAmountMode, buildTemplateStages, deployableCents, stageLabel } from "../../accumulation/template";
+import {
+  applyAmountMode,
+  buildTemplateStages,
+  defaultPresetForAssetType,
+  deployableCents,
+  stageLabel,
+  type TemplatePresetId,
+} from "../../accumulation/template";
 import type {
   AccAssetType,
   AccCurrency,
@@ -16,13 +23,18 @@ import type {
 } from "../../accumulation/types";
 import type { AccumulationStore } from "../../accumulation/store";
 import { t } from "../../i18n";
+import type { EtfPremiumRow } from "../../domain/models";
 import { fetchQuoteName, resolveSymbol } from "../../services/quote-service";
+import { ETF_PREMIUM_WARN_PCT, findEtfPremium, isPremiumHigh } from "../../shared/etf-premium";
+import { formatPercent } from "../../shared/format";
 import { getCurrentDate } from "../../shared/dates";
 import { Icon } from "../infra/icon";
 
 interface AccumulationPlanFormProps {
   store: AccumulationStore;
   existingPlan?: AccumulationPlan;
+  /** 缓存的 ETF 溢价：参考价带溢价时提前提示，别等建完仓才发现 */
+  premiums?: EtfPremiumRow[];
   onClose: () => void;
 }
 
@@ -92,7 +104,12 @@ function draftFromStage(stage: AccumulationStage): StageDraft {
   };
 }
 
-export function AccumulationPlanForm({ store, existingPlan, onClose }: AccumulationPlanFormProps) {
+export function AccumulationPlanForm({
+  store,
+  existingPlan,
+  premiums,
+  onClose,
+}: AccumulationPlanFormProps) {
   const [name, setName] = useState(existingPlan?.name ?? "");
   const [symbol, setSymbol] = useState(existingPlan?.symbol ?? "");
   const [market, setMarket] = useState<AccMarket>(existingPlan?.market ?? "CN");
@@ -112,6 +129,9 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
     existingPlan ? String(existingPlan.reserveRatio) : "0",
   );
   const [amountMode, setAmountMode] = useState<AmountMode>(existingPlan?.amountMode ?? "custom");
+  // 模板只影响「套用模板」按钮；默认跟着资产类型走（ETF/基金 → 宽基）
+  const [preset, setPreset] = useState<TemplatePresetId>(defaultPresetForAssetType(assetType));
+  const [presetTouched, setPresetTouched] = useState(false);
   const [requireConfirmDefault, setRequireConfirmDefault] = useState(
     existingPlan?.requireConfirmDefault ?? true,
   );
@@ -159,6 +179,9 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
       existingPlan.stages.filter((stage) => traded.has(stage.order)).map((stage) => stage.order),
     );
   }, [existingPlan]);
+
+  const premium = findEtfPremium(premiums, symbol);
+  const premiumHigh = isPremiumHigh(premium);
 
   const budgetCents = parseMoneyToCents(totalBudget) ?? 0;
   const refPrice = parseNumber(referencePrice) ?? 0;
@@ -216,7 +239,13 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
       if (!touched.has("currency")) setCurrency(fetched.currency as AccCurrency);
       if (!touched.has("assetType")) {
         const inferredType = assetTypeFromSymbol(code);
-        if (inferredType) setAssetType(inferredType);
+        if (inferredType) {
+          setAssetType(inferredType);
+          // 阶段还没生成时才跟随类型切模板；用户手动选过就不动
+          if (!presetTouched && drafts.length === 0) {
+            setPreset(defaultPresetForAssetType(inferredType));
+          }
+        }
       }
       const price = String(fetched.price);
       if (!referencePrice.trim()) setReferencePrice(price);
@@ -231,7 +260,13 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
       new Notice(t("acc.form.err.refPrice"));
       return;
     }
-    setDrafts(buildTemplateStages(deployable > 0 ? deployable : budgetCents, refPrice).map(draftFromStage));
+    // 模板会整段替换阶段：已经手填过就别静默覆盖
+    if (drafts.length > 0 && !confirm(t("acc.form.templateOverwrite"))) return;
+    setDrafts(
+      buildTemplateStages(deployable > 0 ? deployable : budgetCents, refPrice, preset).map(
+        draftFromStage,
+      ),
+    );
     setAmountMode("custom");
   };
 
@@ -515,7 +550,11 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
             value={assetType}
             onChange={(event) => {
               markTouched("assetType");
-              setAssetType(event.target.value as AccAssetType);
+              const nextType = event.target.value as AccAssetType;
+              setAssetType(nextType);
+              if (!presetTouched && drafts.length === 0) {
+                setPreset(defaultPresetForAssetType(nextType));
+              }
             }}
           >
             {ASSET_TYPES.map((value) => (
@@ -611,6 +650,19 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
         <p className="finance-acc-warning">{t("acc.warning.overBudget")}</p>
       ) : null}
 
+      {premiumHigh && premium ? (
+        <p className="finance-acc-warning">
+          <Icon name="alert-triangle" />
+          <span>
+            {t("acc.form.premiumWarn", {
+              pct: formatPercent(premium.premium),
+              threshold: ETF_PREMIUM_WARN_PCT,
+              date: premium.updatedAt.slice(0, 10),
+            })}
+          </span>
+        </p>
+      ) : null}
+
       <h3 className="finance-acc-form-section">{t("acc.form.section.strategy")}</h3>
       <div className="finance-acc-form-grid">
         <label className="finance-field">
@@ -653,8 +705,25 @@ export function AccumulationPlanForm({ store, existingPlan, onClose }: Accumulat
       </div>
 
       <div className="finance-acc-stage-toolbar">
-        <span className="finance-acc-muted">{t("acc.form.templateHint")}</span>
+        <span className="finance-acc-muted finance-acc-stage-hint">
+          {preset === "broad"
+            ? t("acc.template.hint.broad")
+            : t("acc.template.hint.dividend")}
+        </span>
         <span className="finance-acc-head-actions">
+          <select
+            className="finance-acc-preset-select"
+            aria-label={t("acc.form.templatePreset")}
+            title={t("acc.form.templatePreset")}
+            value={preset}
+            onChange={(event) => {
+              setPreset(event.target.value as TemplatePresetId);
+              setPresetTouched(true);
+            }}
+          >
+            <option value="broad">{t("acc.template.broad")}</option>
+            <option value="dividend">{t("acc.template.dividend")}</option>
+          </select>
           <button className="finance-btn" onClick={handleTemplate}>
             <Icon name="wand-2" />
             <span className="finance-btn-label">{t("acc.form.template")}</span>

@@ -4,14 +4,24 @@ import { autoAmountCents } from "../../accumulation/calc";
 import { formatCents, parseMoneyToCents, parseNumber } from "../../accumulation/money";
 import { newTradeId, type AccumulationStore } from "../../accumulation/store";
 import type { AccumulationTrade, TradeSide } from "../../accumulation/types";
+import type { EtfPremiumRow } from "../../domain/models";
 import { t } from "../../i18n";
 import { getCurrentDate } from "../../shared/dates";
+import {
+  ETF_PREMIUM_WARN_PCT,
+  findEtfPremium,
+  isPremiumHigh,
+} from "../../shared/etf-premium";
+import { formatPercent } from "../../shared/format";
+import { Icon } from "../infra/icon";
 
 interface AccumulationTradeFormProps {
   store: AccumulationStore;
   planId: string;
   defaultStageOrder?: number | null;
   existingTrade?: AccumulationTrade;
+  /** 缓存的场内 ETF 溢价；标的不是监控列表里的 QDII 时为空 */
+  premiums?: EtfPremiumRow[];
   onClose: () => void;
 }
 
@@ -25,6 +35,7 @@ export function AccumulationTradeForm({
   planId,
   defaultStageOrder,
   existingTrade,
+  premiums,
   onClose,
 }: AccumulationTradeFormProps) {
   const plan = store.getPlan(planId);
@@ -52,6 +63,9 @@ export function AccumulationTradeForm({
   );
   const [note, setNote] = useState(existingTrade?.note ?? "");
 
+  const premium = plan ? findEtfPremium(premiums, plan.symbol) : undefined;
+  const premiumHigh = side === "buy" && isPremiumHigh(premium);
+
   const priceValue = parseNumber(price) ?? 0;
   const quantityValue = parseNumber(quantity) ?? 0;
 
@@ -68,6 +82,20 @@ export function AccumulationTradeForm({
     }
     if (quantityValue <= 0) {
       new Notice(t("acc.trade.err.qty"));
+      return;
+    }
+    // 溢价高时价格不代表净值：买入前再确认一次（卖出不受影响）
+    if (
+      side === "buy" &&
+      premium !== undefined &&
+      isPremiumHigh(premium) &&
+      !confirm(
+        t("acc.trade.premiumConfirm", {
+          pct: formatPercent(premium.premium),
+          threshold: ETF_PREMIUM_WARN_PCT,
+        }),
+      )
+    ) {
       return;
     }
 
@@ -100,6 +128,19 @@ export function AccumulationTradeForm({
   return (
     <div className="finance-modal-form finance-acc-form">
       <h2>{existingTrade ? t("acc.trade.titleEdit") : t("acc.trade.titleCreate")}</h2>
+
+      {premiumHigh && premium ? (
+        <p className="finance-acc-warning">
+          <Icon name="alert-triangle" />
+          <span>
+            {t("acc.trade.premiumWarn", {
+              pct: formatPercent(premium.premium),
+              threshold: ETF_PREMIUM_WARN_PCT,
+              date: premium.updatedAt.slice(0, 10),
+            })}
+          </span>
+        </p>
+      ) : null}
 
       <label className="finance-field">
         <span className="finance-field-label">{t("acc.trade.date")}</span>

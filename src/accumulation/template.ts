@@ -1,21 +1,81 @@
 /**
  * 建仓计划模板与金额策略。
  *
- * 默认模板对齐需求里的示例：0% / -8% / -15% / -25% / -35% / 右侧确认，
- * 金额 10000/15000/20000/25000/25000/30000，总预算 125000。
+ * 两套预设，差别不是「档位深浅」的微调，而是对标的的不同假设：
+ *
+ * - dividend：对齐需求里的原始示例（0 / -8 / -15 / -25 / -35% 加右侧确认，
+ *   金额 10000/15000/20000/25000/25000/30000，总预算 125000）。
+ *   适合高股息个股、均值回归标的 —— 越跌越买，反弹到 +4% 再确认趋势。
+ *
+ * - broad：宽基指数（标普/纳指/沪深300 等）。指数长期上行，-25% 以下
+ *   多年不触发，深档位等于把预算长期挂在空仓；所以前重后轻：45% 底仓，
+ *   再按 -6 / -12 / -18 / -25% 分四档。不做右侧确认 —— 对指数来说
+ *   +4% 只是一两周的波动噪音，场内 QDII 还可能只是溢价扩张。
+ *
  * 换预算时按比例缩放，并把取整残差并进最后一档，保证 Σ 阶段金额 === 可分配预算。
  */
 
 import { t } from "../i18n";
 import { clampPct } from "./money";
-import type { AccumulationStage, AmountMode, StageKind, TriggerMode } from "./types";
+import type {
+  AccAssetType,
+  AccumulationStage,
+  AmountMode,
+  StageKind,
+  TriggerMode,
+} from "./types";
 import { computeTriggerPrice } from "./calc";
 
 export const DEFAULT_TEMPLATE_BUDGET_CENTS = 125000 * 100;
 
-const TEMPLATE_DROPS = [0, 8, 15, 25, 35];
-const TEMPLATE_AMOUNTS = [10000, 15000, 20000, 25000, 25000, 30000];
-const RIGHT_SIDE_PREMIUM = 4; // %，右侧确认的确认位在参考价之上 4%
+export type TemplatePresetId = "dividend" | "broad";
+
+interface TemplateStageDef {
+  /** 相对参考价的跌幅（%） */
+  dropPct: number;
+  /** 相对权重：按可分配预算等比分配，不是绝对金额 */
+  weight: number;
+}
+
+interface TemplatePreset {
+  id: TemplatePresetId;
+  stages: TemplateStageDef[];
+  /** 右侧确认档：确认位 = 参考价 × (1 + premiumPct / 100) */
+  rightSide?: { premiumPct: number; weight: number };
+}
+
+export const TEMPLATE_PRESETS: Record<TemplatePresetId, TemplatePreset> = {
+  dividend: {
+    id: "dividend",
+    stages: [
+      { dropPct: 0, weight: 10000 },
+      { dropPct: 8, weight: 15000 },
+      { dropPct: 15, weight: 20000 },
+      { dropPct: 25, weight: 25000 },
+      { dropPct: 35, weight: 25000 },
+    ],
+    rightSide: { premiumPct: 4, weight: 30000 },
+  },
+  broad: {
+    id: "broad",
+    stages: [
+      { dropPct: 0, weight: 45 },
+      { dropPct: 6, weight: 15 },
+      { dropPct: 12, weight: 15 },
+      { dropPct: 18, weight: 15 },
+      { dropPct: 25, weight: 10 },
+    ],
+  },
+};
+
+/**
+ * 新建计划时的默认预设：只有个股走原模板，其余（ETF / 场外基金 / 债券 /
+ * 其他）一律走宽基。红利 ETF 也落在 broad —— 它的波动比个股小，浅档位
+ * 同样比 -35% 合理；想要更深的档位，用户可以在表单里切回 dividend。
+ */
+export function defaultPresetForAssetType(assetType: AccAssetType): TemplatePresetId {
+  return assetType === "stock" ? "dividend" : "broad";
+}
 
 export function stageLabel(kind: StageKind, dropPct: number, index: number): string {
   if (kind === "first") return t("acc.stage.kind.first");
@@ -28,35 +88,46 @@ export function stageLabel(kind: StageKind, dropPct: number, index: number): str
  * 生成模板阶段。budgetCents 为「可分配预算」（已扣预留），
  * referencePrice 为首次参考买入价，决定所有触发价。
  */
-export function buildTemplateStages(budgetCents: number, referencePrice: number): AccumulationStage[] {
-  const scale = budgetCents > 0 ? budgetCents / DEFAULT_TEMPLATE_BUDGET_CENTS : 1;
-  const scaled = TEMPLATE_AMOUNTS.map((amount) => Math.round(amount * 100 * scale));
-  // 取整残差并进右侧确认那一档
-  const total = scaled.reduce((sum, value) => sum + value, 0);
-  scaled[scaled.length - 1] += budgetCents - total;
+export function buildTemplateStages(
+  budgetCents: number,
+  referencePrice: number,
+  presetId: TemplatePresetId = "dividend",
+): AccumulationStage[] {
+  const preset = TEMPLATE_PRESETS[presetId] ?? TEMPLATE_PRESETS.dividend;
+  const weights = preset.stages.map((stage) => stage.weight);
+  if (preset.rightSide) weights.push(preset.rightSide.weight);
+  const amounts = distribute(Math.max(0, budgetCents), weights);
 
-  const stages: AccumulationStage[] = TEMPLATE_DROPS.map((drop, index) => ({
-    order: index + 1,
-    label: stageLabel(index === 0 ? "first" : "left", drop, index + 1),
-    kind: index === 0 ? "first" : "left",
-    triggerMode: "drop" as TriggerMode,
-    anchorPrice: referencePrice,
-    dropPct: drop,
-    plannedCents: scaled[index],
-    requiresConfirm: index === 0,
-  }));
-
-  stages.push({
-    order: stages.length + 1,
-    label: stageLabel("right", 0, stages.length + 1),
-    kind: "right",
-    triggerMode: "target",
-    anchorPrice: referencePrice,
-    dropPct: 0,
-    targetPrice: referencePrice > 0 ? round4(referencePrice * (1 + RIGHT_SIDE_PREMIUM / 100)) : undefined,
-    plannedCents: scaled[scaled.length - 1],
-    requiresConfirm: true,
+  const stages: AccumulationStage[] = preset.stages.map((stage, index) => {
+    const kind: StageKind = index === 0 ? "first" : "left";
+    return {
+      order: index + 1,
+      label: stageLabel(kind, stage.dropPct, index + 1),
+      kind,
+      triggerMode: "drop" as TriggerMode,
+      anchorPrice: referencePrice,
+      dropPct: stage.dropPct,
+      plannedCents: amounts[index],
+      requiresConfirm: index === 0,
+    };
   });
+
+  const rightSide = preset.rightSide;
+  if (rightSide) {
+    const order = stages.length + 1;
+    stages.push({
+      order,
+      label: stageLabel("right", 0, order),
+      kind: "right",
+      triggerMode: "target",
+      anchorPrice: referencePrice,
+      dropPct: 0,
+      targetPrice:
+        referencePrice > 0 ? round4(referencePrice * (1 + rightSide.premiumPct / 100)) : undefined,
+      plannedCents: amounts[amounts.length - 1],
+      requiresConfirm: true,
+    });
+  }
 
   return stages;
 }

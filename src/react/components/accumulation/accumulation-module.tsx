@@ -13,6 +13,7 @@ import type {
   PlanSortKey,
 } from "../../../accumulation/types";
 import type { AccumulationStore } from "../../../accumulation/store";
+import type { EtfPremiumRow } from "../../../domain/models";
 import { t } from "../../../i18n";
 import { Icon } from "../../infra/icon";
 import { useAccumulationData } from "../../hooks/use-accumulation-data";
@@ -27,6 +28,8 @@ interface AccumulationModuleProps {
   store: AccumulationStore;
   screen: AccScreen;
   maskNumbers: boolean;
+  /** 缓存的 ETF 溢价：详情页据此提示 QDII 溢价风险 */
+  premiums: EtfPremiumRow[];
   holdings: FxHolding[];
   fxReferenceRates: Partial<Record<AccCurrency, number>>;
   /** 列表筛选 / 排序：状态由 FinanceApp 持有，进出详情不丢 */
@@ -51,6 +54,7 @@ export function AccumulationModule({
   store,
   screen,
   maskNumbers,
+  premiums,
   holdings,
   fxReferenceRates,
   filter,
@@ -93,6 +97,7 @@ export function AccumulationModule({
           store={store}
           plan={plan}
           maskNumbers={maskNumbers}
+          premiums={premiums}
           onEditPlan={onEditPlan}
           onOpenTrade={onOpenTrade}
           onBack={onBack}

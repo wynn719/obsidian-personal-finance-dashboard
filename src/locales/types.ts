@@ -444,7 +444,13 @@ export interface TranslationStrings {
   "acc.form.stage.target": string;
   "acc.form.stage.planned": string;
   "acc.form.template": string;
-  "acc.form.templateHint": string;
+  "acc.form.templatePreset": string;
+  "acc.form.templateOverwrite": string;
+  "acc.form.premiumWarn": string;
+  "acc.template.dividend": string;
+  "acc.template.broad": string;
+  "acc.template.hint.dividend": string;
+  "acc.template.hint.broad": string;
   "acc.form.reserved": string;
   "acc.form.deployable": string;
   "acc.form.allocated": string;
@@ -488,6 +494,9 @@ export interface TranslationStrings {
   "acc.detail.maxLoss": string;
   "acc.detail.maxGain": string;
   "acc.detail.next.none": string;
+  "acc.detail.premiumHigh": string;
+  "acc.detail.premiumNormal": string;
+  "acc.detail.premiumUpdated": string;
   "acc.detail.stages": string;
   "acc.detail.compare": string;
   "acc.detail.trades": string;
@@ -531,6 +540,8 @@ export interface TranslationStrings {
   "acc.trade.saved": string;
   "acc.trade.side.buy": string;
   "acc.trade.side.sell": string;
+  "acc.trade.premiumWarn": string;
+  "acc.trade.premiumConfirm": string;
 
   "acc.action.archive": string;
   "acc.action.archiveConfirm": string;

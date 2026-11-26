@@ -13,6 +13,7 @@ import { Icon } from "./infra/icon";
 import { CardHeader, CardIconButton } from "./components/common/card-header";
 import { PieChart, BarChart, TotalAssetsChart } from "./infra/chart";
 import { HoldingsTreemapChart } from "./infra/holdings-chart";
+import { HoldingsManageActions } from "./components/holdings-manage";
 import { useQuoteRefresh } from "./hooks/use-quote-refresh";
 import { LayoutProvider, useLayout } from "./infra/responsive";
 import { Masonry } from "./infra/masonry";
@@ -344,6 +345,12 @@ function FinanceAppContent({
   // 持仓数据（非年度，Misc.md）；市值与占比统一由 calculator 按人民币口径算好
   const holdingsView = calculator.getHoldingsView("CNY");
   const holdings = holdingsView.rows.map((row) => row.holding);
+  // 持仓明细页操作栏里的「更新于」：取最近一次成功的行情刷新时间
+  const lastQuoteTime = holdings
+    .map((holding) => holding.quoteTime)
+    .filter((time): time is string => Boolean(time))
+    .sort()
+    .pop();
 
   const handleEditMonth = (month: string) => {
     const snap = store.getSnapshotByMonth(month);
@@ -400,6 +407,17 @@ function FinanceAppContent({
   // 大屏下外层是固定高度的滚动容器，长页在右侧容器内滚动。
   // 表单与建仓列表 / 详情走同一个分支，外壳统一由 FormPage 提供。
   if (activePage) {
+    // 持仓明细把刷新 / 新增放进标题右侧；其余二级页沿用无动作的工具条
+    const pageActions =
+      !isAccPage(activePage) && activePage.kind === "holdings" ? (
+        <HoldingsManageActions
+          lastQuoteTime={lastQuoteTime}
+          refreshing={refreshing}
+          onRefresh={refreshQuotes}
+          onAddHolding={() => requestForm({ kind: "holding" })}
+        />
+      ) : null;
+
     return (
       <div
         key="finance-page-scroll"
@@ -430,7 +448,11 @@ function FinanceAppContent({
             onCreate={() => requestForm({ kind: "accumulation-plan" })}
           />
         ) : (
-          <FormPage title={financeFormTitle(activePage)} onBack={closePage}>
+          <FormPage
+            title={financeFormTitle(activePage)}
+            onBack={closePage}
+            actions={pageActions}
+          >
             {renderFinanceForm(activePage, formDeps, closePage)}
           </FormPage>
         )}

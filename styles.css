@@ -1670,9 +1670,8 @@
   box-shadow: var(--fd-card-shadow);
 }
 
-/* 页头已经给出标题，表单里的重复 h2 全部隐藏（持仓管理同理） */
-.finance-form-page .finance-modal-form > h2,
-.finance-form-page .finance-modal-holdings-header h2 {
+/* 页头已经给出标题，表单里的重复 h2 隐藏 */
+.finance-form-page .finance-modal-form > h2 {
   display: none;
 }
 
@@ -1680,9 +1679,6 @@
   max-width: none;
 }
 
-.finance-form-page .finance-modal-holdings-header {
-  justify-content: flex-end;
-}
 
 /* 快照表单的「类别 + 金额 + 备注」在手机上改为标签独占一行、两个输入并排，
    否则 88px 标签会把两个输入挤到只剩几十像素 */
@@ -1713,14 +1709,12 @@
 }
 
 /* 主按钮在手机上留足点击高度；plan / trade 表单的 26px 规则在此让位 */
-.finance-form-page .finance-modal-form .finance-btn,
-.finance-form-page .finance-modal-holdings-header .finance-btn {
+.finance-form-page .finance-modal-form .finance-btn {
   height: auto;
   min-height: 36px;
 }
 
-.finance-form-page .finance-modal-form .finance-btn-cta,
-.finance-form-page .finance-modal-holdings-header .finance-btn-cta {
+.finance-form-page .finance-modal-form .finance-btn-cta {
   min-height: 40px;
   border-color: var(--fd-accent-strong);
   background-color: var(--fd-accent-strong);
@@ -1728,8 +1722,7 @@
   box-shadow: none;
 }
 
-.finance-form-page .finance-modal-form .finance-btn-cta:hover,
-.finance-form-page .finance-modal-holdings-header .finance-btn-cta:hover {
+.finance-form-page .finance-modal-form .finance-btn-cta:hover {
   border-color: var(--fd-accent);
   background-color: var(--fd-accent);
   color: var(--fd-accent-contrast);
@@ -1996,28 +1989,6 @@
   white-space: nowrap;
 }
 
-.finance-modal-holdings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--fd-space-2);
-  margin-bottom: var(--fd-space-3);
-  flex-wrap: wrap;
-}
-
-.finance-modal-holdings-header h2 {
-  margin: 0;
-}
-
-.finance-modal-holdings-header .finance-actions {
-  display: flex;
-  gap: var(--fd-space-2);
-}
-
-.finance-modal-holdings-header .finance-btn-cta {
-  margin-top: 0;
-  align-self: auto;
-}
 
 .finance-holdings-bare {
   min-width: 0;

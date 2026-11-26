@@ -154,7 +154,6 @@ export function renderFinanceForm(
         <HoldingsManage
           store={store}
           calculator={calculator}
-          onAddHolding={() => deps.openForm({ kind: "holding" })}
           onEditHolding={(holding) =>
             deps.openForm({ kind: "holding", holding })
           }

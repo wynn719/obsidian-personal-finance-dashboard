@@ -324,6 +324,7 @@ export interface TranslationStrings {
   "etfPremium.empty": string;
   "etfPremium.noneLow.title": string;
   "etfPremium.noneLow.body": string;
+  "etfPremium.noneLow.lowest": string;
   "etfPremium.btn.refresh": string;
 
   "market.updatedAt": string;

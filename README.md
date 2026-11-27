@@ -82,7 +82,7 @@ On mobile (<768) the Home and Allocation headers no longer crowd a row of action
 | Tab | Contents |
 |-----|----------|
 | **Home** | Current total assets, allocation vs target, asset-distribution doughnut, stock holdings treemap + quote refresh (no period filtering) |
-| **Workbench** | Check-in heatmap at the top, followed by the MA250 strategy signal + ETF premium monitor, the position tracker card, holdings tracker and high-dividend TTM |
+| **Workbench** | Check-in heatmap at the top, followed by the MA250 strategy signal + ETF premium monitor (two-column pair on mobile), the position tracker card, holdings tracker and high-dividend TTM |
 | **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details, recurring expenses |
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
@@ -142,13 +142,13 @@ A standalone workbench card that reads the same holdings data and splits it into
 
 ### Market Signal Modules
 
-Three independent modules — the MA250 signal and the ETF premium monitor sit at the top of the workbench, the high-dividend TTM follows the tracker card. Each is self-contained with its own refresh button. Nothing polls in the background: data is fetched only when you click 🔄, and the last result is cached in `Misc.md` so it's still visible next time you open the dashboard.
+Three independent modules — the MA250 signal and the ETF premium monitor sit at the top of the workbench (side by side in one row on mobile), the high-dividend TTM follows the tracker card. Each is self-contained with its own refresh button. Nothing polls in the background: data is fetched only when you click 🔄, and the last result is cached in `Misc.md` so it's still visible next time you open the dashboard.
 
 | Module | What it shows | Data source |
 |--------|---------------|-------------|
 | **MA250 strategy signal** | CSI Dividend Low-Volatility 100 (930955): latest close vs the 250-day average, deviation, and strategy zone (buy < 0 / hold 0–3% / sell sweet spot 3–6% / overheated > 6%); during the session the live quote is appended as today's bar, so the card shows the current level instead of yesterday's close | csindex.com.cn (index-perf, T+1 daily) + East Money push2 / Xueqiu (intraday live) |
 | **High dividend TTM** | 9 A-share tracker stocks: latest implemented annual + interim dividend per share ÷ live price, sorted by yield (the exact definition used by the companion daily automation) | East Money dividend API + Tencent quotes |
-| **US ETF premium monitor** | 16 Nasdaq / S&P 500 QDII ETFs: price, premium vs latest published NAV, combined fee and scale; shows only ≤ 3% rows by default, toggle for all 16 | Tencent quotes (qt.gtimg.cn) |
+| **US ETF premium monitor** | 16 Nasdaq / S&P 500 QDII ETFs: price, premium vs latest published NAV, combined fee and scale; shows only ≤ 3% rows by default, toggle for all 16; on mobile the pair card shows a low-premium summary (scrolls inside the list) and leaves the filter to desktop / wide layouts | Tencent quotes (qt.gtimg.cn) |
 
 > 💡 The ETF premium is computed by the quote API as price ÷ latest published NAV − 1 — the same definition as the low-premium scanner. Negative values mean a discount.
 

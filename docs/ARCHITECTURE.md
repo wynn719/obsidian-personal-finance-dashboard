@@ -148,7 +148,11 @@ exposes `openForm(spec)` for command-palette entries (with a pending-spec queue 
 1. **Home** — latest snapshot total + MoM, allocation vs target, asset distribution doughnut, live
    holdings treemap. Always the latest snapshot, independent of the Allocation period.
 2. **Workbench** — check-in heatmap, MA250 strategy signal, ETF premium monitor, position tracker card,
-   holdings tracker, high-dividend TTM. DOM order is display order; reorder there.
+   holdings tracker, high-dividend TTM. DOM order is display order; reorder there. On mobile the
+   MA250 and ETF cards are wrapped in `.finance-market-pair` (two equal-height columns); on
+   compact / full they remain two independent masonry cards. Inside the pair the ETF card switches
+   to a compact low-premium list (scrolls after three rows) and hides the low/all filter; the full
+   table and toggle remain outside the pair.
 3. **Allocation (assets)** — page-level period selector (month / quarter / YTD / last 6 months /
    custom), period income/expense/surplus/dividend strip, dividend summary, monthly cash-flow
    bar+line chart, monthly total-assets line chart, monthly overview table, cash-flow details,

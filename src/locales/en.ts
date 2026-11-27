@@ -344,6 +344,7 @@ export const en: TranslationStrings = {
   "etfPremium.noneLow.title": "All {count} ETFs are above {threshold}%",
   "etfPremium.noneLow.body":
     "Lowest: {name} +{pct}% — nothing under the threshold.",
+  "etfPremium.noneLow.lowest": "Lowest: {name} +{pct}%",
   "etfPremium.btn.refresh": "Refresh ETF premiums",
 
   "market.updatedAt": "Updated {time}",

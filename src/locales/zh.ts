@@ -333,6 +333,7 @@ export const zh: TranslationStrings = {
   "etfPremium.empty": "暂无溢价数据，点击刷新拉取。",
   "etfPremium.noneLow.title": "{count} 只标的溢价率均高于 {threshold}%",
   "etfPremium.noneLow.body": "最低 {name} +{pct}%，暂无符合阈值的标的。",
+  "etfPremium.noneLow.lowest": "最低 {name} +{pct}%",
   "etfPremium.btn.refresh": "刷新溢价数据",
 
   "market.updatedAt": "更新于 {time}",

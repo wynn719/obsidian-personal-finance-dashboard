@@ -472,6 +472,14 @@ function FinanceAppContent({
     );
   }
 
+  // 移动端把两张市场信号卡收进同一行；桌面 / compact 仍作为瀑布流的两张独立卡片
+  const marketSignals = (
+    <>
+      <IndexSignalSection store={store} />
+      <EtfPremiumSection store={store} />
+    </>
+  );
+
   return (
     <div key="finance-shell" className="finance-shell">
       {/* 导航只渲染一套：compact / full 用左侧图标栏，mobile 用吸顶 top bar。
@@ -583,8 +591,11 @@ function FinanceAppContent({
         >
           <Masonry maxCols={3}>
             <CheckinHeatmapSection store={checkinStore} />
-            <IndexSignalSection store={store} />
-            <EtfPremiumSection store={store} />
+            {layout === "mobile" ? (
+              <div className="finance-market-pair">{marketSignals}</div>
+            ) : (
+              marketSignals
+            )}
             <AccumulationCard
               store={accumulationStore}
               maskNumbers={maskNumbers}

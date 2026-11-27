@@ -4110,3 +4110,148 @@
     --checkin-cell: 13px;
   }
 }
+
+/* ════════════════════════════════════════════════════════════
+   20. 移动端双栏市场信号（红利低波 + 美股 ETF）
+   ════════════════════════════════════════════════════════════ */
+/* 只在 mobile 出现；desktop / compact 仍是瀑布流里的两张独立卡片。
+   两栏用 grid stretch 等高，卡片内部各自压缩，避免其中一张把整行撑高。 */
+[data-layout="mobile"] .finance-market-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--fd-space-3);
+  align-items: stretch;
+  min-width: 0;
+}
+
+[data-layout="mobile"] .finance-market-pair > .finance-section {
+  min-width: 0;
+  height: 100%;
+  margin-bottom: 0;
+  padding: 10px;
+}
+
+/* 卡头压到一行：标题 + 刷新；chip / 筛选段 / 图标在双栏里让位给内容 */
+[data-layout="mobile"] .finance-market-pair .finance-card-head {
+  margin-bottom: 6px;
+  gap: 4px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-card-head-main {
+  flex: 1 1 auto;
+  gap: 4px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-card-head-right {
+  gap: 4px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-card-head-main > .finance-icon,
+[data-layout="mobile"] .finance-market-pair .finance-card-chip,
+[data-layout="mobile"] .finance-market-pair .finance-card-segment {
+  display: none;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-card-head-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+/* 红利低波：距年线 + 偏离度 + 区间；收盘 / MA250 两行脚注 */
+[data-layout="mobile"] .finance-market-pair .finance-signal-compact {
+  gap: 6px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-signal-hero {
+  gap: 6px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-signal-dev {
+  font-size: 22px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-signal-k {
+  font-size: 9px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-zone-badge {
+  margin-bottom: 0;
+  padding: 1px 6px;
+  font-size: 10px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-signal-foot {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  font-size: 9px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-signal-spacer,
+[data-layout="mobile"] .finance-market-pair .finance-signal-date {
+  display: none;
+}
+
+/* 美股 ETF：只留低溢价行（名称 + 溢价率）；最多 3 行高，超出在卡内滚动 */
+[data-layout="mobile"] .finance-market-pair .finance-etf-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 52px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  list-style: none;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-etf-compact-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-etf-compact-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-normal);
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-etf-compact-pct {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-etf-alert {
+  padding: 8px;
+  gap: 3px;
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-etf-alert-head {
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 10px;
+}
+
+/* 双栏里保留「最低某只 + 溢价率」一行，完整说明挂在 title 上；
+   一行省略不额外撑高，另一张卡不被拉出大块空白 */
+[data-layout="mobile"] .finance-market-pair .finance-etf-alert-lowest {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+[data-layout="mobile"] .finance-market-pair .finance-etf-section .finance-empty {
+  padding: 8px 0;
+}

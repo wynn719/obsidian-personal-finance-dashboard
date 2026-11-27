@@ -39,10 +39,10 @@ const suites = [
     env: "FINANCE_BUNDLE",
   },
   {
-    name: "habits",
-    entry: "tests/habits/entry.mjs",
-    testDir: "tests/habits",
-    env: "HABIT_BUNDLE",
+    name: "checkins",
+    entry: "tests/checkins/entry.mjs",
+    testDir: "tests/checkins",
+    env: "CHECKIN_BUNDLE",
   },
 ];
 

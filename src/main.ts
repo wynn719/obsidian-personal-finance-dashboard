@@ -3,7 +3,7 @@ import { FinanceSettings, DEFAULT_SETTINGS } from "./domain/models";
 import { DataStore } from "./storage/finance-repository";
 import { FinanceCalculator } from "./domain/calculator";
 import { AccumulationStore } from "./accumulation/store";
-import { HabitStore } from "./storage/habits-store";
+import { CheckinStore } from "./storage/checkins-store";
 import {
   FinanceDashboardView,
   VIEW_TYPE_FINANCE,
@@ -17,7 +17,7 @@ export default class FinanceDashboardPlugin extends Plugin {
   dataStore: DataStore = null!;
   calculator: FinanceCalculator = null!;
   accumulationStore: AccumulationStore = null!;
-  habitStore: HabitStore = null!;
+  checkinStore: CheckinStore = null!;
 
   async onload(): Promise<void> {
     // Load settings
@@ -40,13 +40,14 @@ export default class FinanceDashboardPlugin extends Plugin {
     await this.accumulationStore.load();
     this.accumulationStore.startWatching();
 
-    // 运动打卡：单文件，跟着年度数据文件夹走（换目录时由设置页同步路径）
-    this.habitStore = new HabitStore(
+    // 热力记录：单文件，跟着年度数据文件夹走（换目录时由设置页同步路径）
+    // 旧版 Habits.md 由 store 在首次加载时自动迁移为 Checkins.md。
+    this.checkinStore = new CheckinStore(
       this,
-      `${this.settings.dataFolderPath}/Habits.md`,
+      `${this.settings.dataFolderPath}/Checkins.md`,
     );
-    await this.habitStore.load();
-    this.habitStore.startWatching();
+    await this.checkinStore.load();
+    this.checkinStore.startWatching();
 
     // Initialize calculator
     this.calculator = new FinanceCalculator(this.dataStore);
@@ -59,7 +60,7 @@ export default class FinanceDashboardPlugin extends Plugin {
         this.calculator,
         this.settings,
         this.accumulationStore,
-        this.habitStore,
+        this.checkinStore,
       );
 
       return view;
@@ -129,7 +130,7 @@ export default class FinanceDashboardPlugin extends Plugin {
   onunload(): void {
     this.dataStore.stopWatching();
     this.accumulationStore.stopWatching();
-    this.habitStore.stopWatching();
+    this.checkinStore.stopWatching();
   }
 
   // ============================================================

@@ -105,16 +105,16 @@
   --fd-segment-active-bg: var(--background-primary, #ffffff);
   --fd-segment-active-shadow: var(--fd-shadow-sm);
 
-  /* 运动打卡热力阶梯（0 = 未运动，4 = 四个及以上活动）。
-     绿阶终点取 --fd-down 同色，避免和「跌/负」语义色打架却又是另一种绿。 */
+  /* 热力记录阶梯（0 = 当天没记录，4 = 四条及以上记录）。
+     直接取 GitHub contribution graph 的绿阶，0 档与 GitHub 的空格同色。 */
   --fd-heat-0: #ebedf0;
-  --fd-heat-1: #d8f0e4;
-  --fd-heat-2: #a9dfc8;
-  --fd-heat-3: #4fbf94;
-  --fd-heat-4: #0e8a5f;
+  --fd-heat-1: #9be9a8;
+  --fd-heat-2: #40c463;
+  --fd-heat-3: #30a14e;
+  --fd-heat-4: #216e39;
   --fd-heat-fg-0: #6b7280;
-  --fd-heat-fg-1: #0b6b4a;
-  --fd-heat-fg-2: #0b5c40;
+  --fd-heat-fg-1: #0b3d20;
+  --fd-heat-fg-2: #0b3d20;
   --fd-heat-fg-3: #ffffff;
   --fd-heat-fg-4: #ffffff;
 
@@ -201,12 +201,12 @@
   /* 深色选中块必须比轨道更亮：半透明白压在任何主题底色上都成立 */
   --fd-segment-active-bg: rgba(255, 255, 255, 0.12);
   --fd-segment-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  /* 暗色热力阶梯：越深越亮（与 GitHub 暗色一致），文字在深档转深色 */
+  /* 暗色热力阶梯：直接用 GitHub 暗色绿阶；0 档保留半透明白以贴合卡片底色 */
   --fd-heat-0: rgba(255, 255, 255, 0.06);
-  --fd-heat-1: #123a2c;
-  --fd-heat-2: #17603f;
-  --fd-heat-3: #22945f;
-  --fd-heat-4: #3ddc97;
+  --fd-heat-1: #0e4429;
+  --fd-heat-2: #006d32;
+  --fd-heat-3: #26a641;
+  --fd-heat-4: #39d353;
   --fd-heat-fg-0: #8b8f94;
   --fd-heat-fg-1: #a9e0c6;
   --fd-heat-fg-2: #d6f0e5;
@@ -3797,232 +3797,126 @@
 }
 
 /* ════════════════════════════════════════════════════════════
-   19. 运动打卡热力图（工作台）
+   19. 热力记录热力图（工作台）
    ════════════════════════════════════════════════════════════ */
-/* 周 / 月共用一套格子：7 列等分，格宽由容器决定。
-   注意所有按钮选择器都要带容器前缀（≥0,2,0）——
+/* GitHub contribution graph：13 列（周）× 7 行（周一 → 周日）。
+   固定格尺寸并居中，窄容器用 container query 缩格；
+   所有按钮选择器都要带容器前缀（≥0,2,0）——
    Obsidian 的 button:not(.clickable-icon) 是 (0,1,1)，会压掉单类名的宽度/内边距/背景。 */
-.finance-habit-grid {
+.finance-checkin-graph {
+  --checkin-cell: 18px;
+  --checkin-gap: 3px;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 30px repeat(13, var(--checkin-cell));
+  grid-template-rows: 14px repeat(7, var(--checkin-cell));
+  gap: var(--checkin-gap);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
 }
 
-.finance-habit-grid[data-view="month"] {
-  gap: 5px;
+.finance-checkin-month {
+  align-self: end;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: visible;
 }
 
-.finance-habit-grid .finance-habit-cell {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 78px;
+.finance-checkin-weekday {
+  align-self: center;
+  justify-self: end;
+  padding-right: 2px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.finance-checkin-graph .finance-checkin-cell {
+  width: var(--checkin-cell);
+  height: var(--checkin-cell);
+  min-width: 0;
   min-height: 0;
   margin: 0;
-  padding: 8px 9px;
+  padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 3px;
   box-shadow: none;
   background-color: var(--fd-heat-0);
-  color: var(--fd-heat-fg-0);
-  font-family: inherit;
-  font-size: 11px;
-  text-align: left;
+  appearance: none;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: box-shadow 80ms ease;
 }
 
-.finance-habit-grid .finance-habit-cell:hover {
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+.finance-checkin-graph .finance-checkin-cell:hover:not(:disabled):not([data-selected="1"]) {
+  box-shadow: 0 0 0 1px var(--text-muted);
 }
 
-.finance-habit-cell[data-level="0"] {
-  background-color: var(--fd-heat-0);
-  color: var(--fd-heat-fg-0);
-}
-.finance-habit-cell[data-level="1"] {
-  background-color: var(--fd-heat-1);
-  color: var(--fd-heat-fg-1);
-}
-.finance-habit-cell[data-level="2"] {
-  background-color: var(--fd-heat-2);
-  color: var(--fd-heat-fg-2);
-}
-.finance-habit-cell[data-level="3"] {
-  background-color: var(--fd-heat-3);
-  color: var(--fd-heat-fg-3);
-}
-.finance-habit-cell[data-level="4"] {
-  background-color: var(--fd-heat-4);
-  color: var(--fd-heat-fg-4);
-}
+.finance-checkin-cell[data-level="0"] { background-color: var(--fd-heat-0); }
+.finance-checkin-cell[data-level="1"] { background-color: var(--fd-heat-1); }
+.finance-checkin-cell[data-level="2"] { background-color: var(--fd-heat-2); }
+.finance-checkin-cell[data-level="3"] { background-color: var(--fd-heat-3); }
+.finance-checkin-cell[data-level="4"] { background-color: var(--fd-heat-4); }
 
-.finance-habit-cell[data-selected="1"] {
-  outline: 2px solid var(--fd-down);
-  outline-offset: 1px;
+/* 选中 / 键盘焦点：卡片底色 + 文字色的双层 ring，
+   在空白天和最深绿上都看得见，明暗主题都不用换色。 */
+.finance-checkin-cell[data-selected="1"] {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--background-primary), 0 0 0 2px var(--text-normal);
   z-index: 1;
 }
 
-.finance-habit-cell:focus-visible {
-  outline: 2px solid var(--fd-down);
-  outline-offset: 1px;
+.finance-checkin-cell:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--background-primary), 0 0 0 2px var(--text-normal);
+  z-index: 1;
 }
 
-.finance-habit-cell-head {
+.finance-checkin-graph .finance-checkin-cell:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+
+.finance-checkin-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
-  line-height: 1;
-  opacity: 0.8;
+  gap: 8px;
+  margin-top: 10px;
 }
 
-.finance-habit-cell[data-today="1"] .finance-habit-cell-head {
-  opacity: 1;
-}
-
-.finance-habit-cell[data-today="1"] .finance-habit-cell-weekday {
-  font-weight: 600;
-}
-
-.finance-habit-cell-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: currentColor;
-  opacity: 0.85;
-}
-
-.finance-habit-cell-date {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.finance-habit-cell-events {
-  height: 13px;
-  font-size: 11px;
-  line-height: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  opacity: 0.85;
-}
-
-/* 月视图：格子只留日期数字，高度压到 38px，一个屏幕看完整月 */
-.finance-habit-grid[data-view="month"] .finance-habit-cell {
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  padding: 0;
-  border-radius: 8px;
-}
-
-.finance-habit-grid[data-view="month"] .finance-habit-cell-date {
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.finance-habit-grid[data-view="month"] .finance-habit-cell[data-today="1"] .finance-habit-cell-date {
-  font-weight: 600;
-}
-
-.finance-habit-grid[data-view="month"] .finance-habit-cell[data-today="1"]::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background-color: currentColor;
-  transform: translateX(-50%);
-}
-
-.finance-habit-blank {
-  height: 38px;
-  border-radius: 8px;
-  background-color: var(--fd-heat-0);
-  opacity: 0.3;
-}
-
-.finance-habit-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
-  margin-bottom: 4px;
+.finance-checkin-summary {
   font-size: var(--fd-meta-font);
   color: var(--text-muted);
-  text-align: center;
 }
 
-.finance-habit-monthnav {
+.finance-checkin-legend {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.finance-habit-monthnav .finance-habit-nav {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  min-height: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--fd-radius-sm);
-  background-color: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.finance-habit-monthnav .finance-habit-nav:hover {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.finance-habit-monthlabel {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-normal);
-}
-
-.finance-habit-monthcount {
-  margin-left: auto;
+  gap: 3px;
   font-size: var(--fd-meta-font);
   color: var(--text-muted);
 }
 
-.finance-habit-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 8px;
-  font-size: var(--fd-meta-font);
-  color: var(--text-muted);
+.finance-checkin-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
 }
 
-.finance-habit-swatch {
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-}
-
-.finance-habit-swatch[data-level="0"] { background-color: var(--fd-heat-0); }
-.finance-habit-swatch[data-level="1"] { background-color: var(--fd-heat-1); }
-.finance-habit-swatch[data-level="2"] { background-color: var(--fd-heat-2); }
-.finance-habit-swatch[data-level="3"] { background-color: var(--fd-heat-3); }
-.finance-habit-swatch[data-level="4"] { background-color: var(--fd-heat-4); }
+.finance-checkin-swatch[data-level="0"] { background-color: var(--fd-heat-0); }
+.finance-checkin-swatch[data-level="1"] { background-color: var(--fd-heat-1); }
+.finance-checkin-swatch[data-level="2"] { background-color: var(--fd-heat-2); }
+.finance-checkin-swatch[data-level="3"] { background-color: var(--fd-heat-3); }
+.finance-checkin-swatch[data-level="4"] { background-color: var(--fd-heat-4); }
 
 /* 底部打卡条：作用于「选中日」（默认今天） */
-.finance-habit-daybar {
+.finance-checkin-daybar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4032,13 +3926,13 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.finance-habit-daylabel {
+.finance-checkin-daylabel {
   margin-right: 2px;
   font-size: 11px;
   color: var(--text-muted);
 }
 
-.finance-habit-daybar .finance-habit-chip {
+.finance-checkin-daybar .finance-checkin-chip {
   display: inline-flex;
   align-items: center;
   width: auto;
@@ -4057,25 +3951,73 @@
   cursor: pointer;
 }
 
-.finance-habit-daybar .finance-habit-chip:hover {
+.finance-checkin-daybar .finance-checkin-chip:hover {
   border-color: var(--fd-down);
   color: var(--fd-down);
   background-color: transparent;
 }
 
-.finance-habit-daybar .finance-habit-chip[data-on="1"] {
+.finance-checkin-daybar .finance-checkin-chip[data-on="1"] {
   border-color: var(--fd-heat-4);
   background-color: var(--fd-heat-4);
   color: var(--fd-heat-fg-4);
 }
 
-.finance-habit-daybar .finance-habit-chip[data-on="1"]:hover {
+.finance-checkin-daybar .finance-checkin-chip[data-on="1"]:hover {
   border-color: var(--fd-heat-4);
   color: var(--fd-heat-fg-4);
 }
 
-/* 条目管理：仅替换底部打卡条，热力图本身保持可见 */
-.finance-habit-manage {
+/* 临时记录不是快捷项：虚线边框，提示它只属于这一天 */
+.finance-checkin-daybar .finance-checkin-chip[data-adhoc="1"] {
+  border-style: dashed;
+}
+
+/* 当天随手记：输入框和按钮跟快捷项同一条，窄卡自动换行到下一行 */
+.finance-checkin-logform {
+  display: flex;
+  flex: 1 1 190px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.finance-checkin-section .finance-checkin-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  min-height: 0;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.finance-checkin-section .finance-checkin-add-btn {
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--fd-radius-sm);
+  background-color: var(--fd-heat-4);
+  box-shadow: none;
+  color: var(--fd-heat-fg-4);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.finance-checkin-section .finance-checkin-add-btn:hover {
+  background-color: var(--fd-heat-3);
+}
+
+.finance-checkin-section .finance-checkin-add-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 快捷项管理：热力图和当天记录保持可见，管理面板挂在下面 */
+.finance-checkin-manage {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4084,13 +4026,31 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.finance-habit-manage-list {
+.finance-checkin-manage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.finance-checkin-manage-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-normal);
+}
+
+.finance-checkin-manage-note {
+  font-size: var(--fd-meta-font);
+  color: var(--text-muted);
+}
+
+.finance-checkin-manage-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.finance-habit-manage-item {
+.finance-checkin-manage-item {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -4101,7 +4061,7 @@
   color: var(--text-normal);
 }
 
-.finance-habit-manage .finance-habit-manage-del {
+.finance-checkin-manage .finance-checkin-manage-del {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4117,125 +4077,44 @@
   cursor: pointer;
 }
 
-.finance-habit-manage .finance-habit-manage-del:hover {
+.finance-checkin-manage .finance-checkin-manage-del:hover {
   background-color: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.finance-habit-add {
+.finance-checkin-add {
   display: flex;
   gap: 6px;
 }
 
-.finance-habit-manage .finance-habit-input {
-  flex: 1;
+.finance-checkin-manage .finance-checkin-input,
+.finance-checkin-manage .finance-checkin-add-btn {
   height: 30px;
-  min-height: 0;
-  font-family: inherit;
-  font-size: 12px;
 }
 
-.finance-habit-manage .finance-habit-add-btn {
-  width: auto;
-  height: 30px;
-  min-height: 0;
-  margin: 0;
-  padding: 0 14px;
-  border: none;
-  border-radius: var(--fd-radius-sm);
-  background-color: var(--fd-heat-4);
-  box-shadow: none;
-  color: var(--fd-heat-fg-4);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.finance-habit-manage .finance-habit-add-btn:hover {
-  background-color: var(--fd-heat-3);
-}
-
-.finance-habit-manage .finance-habit-add-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.finance-habit-empty {
+.finance-checkin-empty,
+.finance-checkin-hint {
   margin: 0;
   font-size: 12px;
   color: var(--text-muted);
 }
 
-/* 窄屏：格子矮一档，数字小一号，保证 7 列仍然指得准 */
-[data-layout="mobile"] .finance-habit-grid .finance-habit-cell {
-  height: 66px;
-  padding: 6px 7px;
-  border-radius: 8px;
+.finance-checkin-hint {
+  margin-top: 8px;
 }
 
-[data-layout="mobile"] .finance-habit-cell-date {
-  font-size: 16px;
-}
-
-[data-layout="mobile"] .finance-habit-cell-events {
-  display: none;
-}
-
-[data-layout="mobile"] .finance-habit-cell-dots {
-  display: flex;
-}
-
-[data-layout="mobile"] .finance-habit-grid[data-view="month"] .finance-habit-cell {
-  height: 34px;
-  padding: 0;
-}
-
-[data-layout="mobile"] .finance-habit-blank {
-  height: 34px;
-}
-
-/* 窄卡（单栏瀑布流 / 手机）：条目名放不下，改成一排小圆点；
-   星期标签禁止换行，否则两行会把日期顶出格。 */
-.finance-habit-cell-weekday {
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.finance-habit-cell-dots {
-  display: none;
-  align-items: center;
-  gap: 3px;
-  height: 13px;
-}
-
-.finance-habit-cell-pip {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background-color: currentColor;
-  opacity: 0.8;
-}
-
-.finance-habit-section {
+.finance-checkin-section {
   container-type: inline-size;
 }
 
-@container (max-width: 470px) {
-  .finance-habit-cell {
-    height: 68px;
-    padding: 6px 7px;
+@container (max-width: 340px) {
+  .finance-checkin-graph {
+    --checkin-cell: 15px;
   }
+}
 
-  .finance-habit-cell-date {
-    font-size: 17px;
-  }
-
-  .finance-habit-cell-events {
-    display: none;
-  }
-
-  .finance-habit-cell-dots {
-    display: flex;
+@container (max-width: 280px) {
+  .finance-checkin-graph {
+    --checkin-cell: 13px;
   }
 }

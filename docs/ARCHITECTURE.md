@@ -22,12 +22,13 @@ this file explains how each layer works and why. Read only the sections you touc
    derives `miscDataFilePath` / `accumulationFolderPath` defaults, applies the locale.
 2. `new DataStore(plugin, dataFolderPath, miscPath)` → `load()` parses every year file plus
    `Misc.md`, then `startWatching()`.
-3. `new AccumulationStore(plugin, accumulationFolderPath)` and `new HabitStore(plugin,
-   "{dataFolder}/Habits.md")` — both loaded and watched the same way. The habit path is derived, so
-   changing the data folder in settings re-points it.
+3. `new AccumulationStore(plugin, accumulationFolderPath)` and `new CheckinStore(plugin,
+   "{dataFolder}/Checkins.md")` — both loaded and watched the same way. The check-in path is derived,
+   so changing the data folder in settings re-points it; the store also migrates a legacy
+   `Habits.md` in the same folder on first load.
 4. `new FinanceCalculator(dataStore)` — the calculator only needs the `FinanceReader` port.
 5. `registerView(VIEW_TYPE_FINANCE, leaf => new FinanceDashboardView(leaf, dataStore, calculator,
-   settings, accumulationStore, habitStore))`.
+   settings, accumulationStore, checkinStore))`.
 6. Ribbon icon, commands (open dashboard, add snapshot/cash flow/dividend/holding, refresh market
    data, …) and the settings tab. Commands go through `view.openForm(spec)` so they reuse the same
    secondary-page stack.
@@ -76,13 +77,18 @@ suppression. Files that fail to parse are marked and never written back.
 All other accumulation modules (`types`, `money`, `table`, `parser`, `serializer`, `calc`,
 `template`, `stats`) are pure. Format and hand-editing rules: [`ACCUMULATION.md`](ACCUMULATION.md).
 
-### `HabitStore` — `src/storage/habits-store.ts`
+### `CheckinStore` — `src/storage/checkins-store.ts`
 
-Single `{dataFolder}/Habits.md`; `habits-markdown.ts` parses/serializes it, `domain/habits.ts` is the
-pure math (day matrix, levels, streaks). Same IO semantics as the accumulation store: adapter-only,
-atomic `process` where available, content hash for self-trigger suppression (a boolean `isSaving`
-would be per-instance and unreliable across stores), all read-modify-write work serialised through
-one Promise queue.
+Single `{dataFolder}/Checkins.md`; `checkins-markdown.ts` parses/serializes it, `domain/checkins.ts`
+is the pure math (day matrix, levels, streaks). The format has two independent parts: `# Items` is
+an optional palette of shortcut buttons, `# Logs` is the source of truth (`Date | Item`). A log may
+name anything, including something that is not a shortcut; deleting a shortcut never deletes its
+logs. Unknown top-level sections are preserved verbatim on write-back. A legacy `Habits.md` in the
+same folder is renamed to `Checkins.md` on first load (if the rename fails the store still reads the
+old file and writes new data to the new path). Same IO semantics as the accumulation store:
+adapter-only, atomic `process` where available, content hash for self-trigger suppression (a boolean
+`isSaving` would be per-instance and unreliable across stores), all read-modify-write work serialised
+through one Promise queue with copy-on-write (a failed write leaves the in-memory data untouched).
 
 ## Write path
 
@@ -92,13 +98,13 @@ field validation, record construction and orchestration:
 | Module | Responsibility |
 | --- | --- |
 | `cash-flow.ts`, `dividend.ts`, `recurring-expense.ts`, `holding.ts`, `snapshot.ts` | `saveX(store, input)` → `CommandResult<T>`; record deletes live here too |
-| `habit.ts` | toggle / add / remove habit activities; returns the new checked state |
+| `checkin.ts` | toggle a day's log, add a one-off log, add/remove shortcut items; returns the new checked state |
 | `month.ts` | `deleteMonth()` — a snapshot and its cash flows are two independent read-modify-writes in the same year file, so it attempts both, never lets the first failure skip the second, and reports `modal.common.deletePartial` |
 | `result.ts` | `CommandResult` + `ok()` / `fail()`; failures carry a `TranslationKey`, never a `Notice` |
 | `validation.ts` | `hasText` / `hasDate` / `hasMonth` / `parsePositiveAmount` |
 | `refresh-market-data.ts` | the one impure use-case: orchestrates the four network services and writes results through `DataStore` |
 
-Use-cases depend on narrow ports (`CashFlowPort`, `HoldingPort`, `HabitPort`, …) that the stores
+Use-cases depend on narrow ports (`CashFlowPort`, `HoldingPort`, `CheckinPort`, …) that the stores
 satisfy structurally, so tests pass plain fakes. `src/react/command-feedback.ts` is the **only**
 place a result becomes a `Notice` (`runCommand`), and a form closes only when it returns `true`.
 
@@ -141,7 +147,7 @@ exposes `openForm(spec)` for command-palette entries (with a pending-spec queue 
 
 1. **Home** — latest snapshot total + MoM, allocation vs target, asset distribution doughnut, live
    holdings treemap. Always the latest snapshot, independent of the Allocation period.
-2. **Workbench** — habit heatmap, MA250 strategy signal, ETF premium monitor, position tracker card,
+2. **Workbench** — check-in heatmap, MA250 strategy signal, ETF premium monitor, position tracker card,
    holdings tracker, high-dividend TTM. DOM order is display order; reorder there.
 3. **Allocation (assets)** — page-level period selector (month / quarter / YTD / last 6 months /
    custom), period income/expense/surplus/dividend strip, dividend summary, monthly cash-flow
@@ -192,7 +198,7 @@ rendered by `renderFinanceForm`. There is no Modal presentation:
   dashboard leaf and feeds the same stack.
 
 The spec covers snapshots (month categories), cash flow (income/expense categories), dividends
-(stock-name datalist), holdings (single holding / holdings table), recurring rules, habits and
+(stock-name datalist), holdings (single holding / holdings table), recurring rules and
 accumulation plans/trades. The holding form also captures an optional per-share diluted `costPrice`
 in the native currency (may be ≤ 0) for the workbench holdings tracker.
 
@@ -215,15 +221,22 @@ holding (holding P/L instead of return), sorts accordingly and groups by A-share
 currency. `components/holding-tracker.tsx` renders it with `CardHeader` + `DataTable`, reuses
 `useQuoteRefresh`, and opens the holdings manager through `onEditHoldings`.
 
-### Habit heatmap (workbench)
+### Check-in heatmap (workbench)
 
-`domain/habits.ts` is pure and takes "today" from the caller (no system clock inside):
-`monthMatrix`, `weekDates`, `levelOn` (0–4 distinct activities per day, capped at
-`HABIT_MAX_LEVEL = 4`), `currentStreak`, weekday labels per locale. `components/habit-heatmap.tsx`
-has a week view (7 cells) and a month calendar view, shares one cell renderer, and a bottom quick-add
-row acting on the selected day (defaults to today). Day/activity toggles go through
-`use-cases/habit.ts`; store data must not be memoised on identity — the store mutates in place and
-notifies.
+`domain/checkins.ts` is pure and takes "today" from the caller (no system clock inside):
+`recentWeeks` (13 complete Monday-start weeks ending with the current week), `weekDates`, `levelOf`
+(0–4 distinct logs per day, capped at `CHECKIN_MAX_LEVEL = 4`), `currentStreak`, `monthShortLabels`
+and weekday labels per locale. `components/checkin-heatmap.tsx` renders a GitHub-contribution-style
+13 × 7 grid: month labels sit over the week containing each month's 1st, only Mon / Wed / Fri get a
+left rail label, future days are disabled, and clicking a cell selects that day. A bottom day bar
+holds shortcut chips plus a free-text input, both acting on the selected day (defaults to today).
+Logs are independent of the shortcut palette, so a one-off "看展" does not have to become a permanent
+button, and deleting a shortcut keeps its history. Logs older than the 13-week window stay in
+`Checkins.md` and still count for the streak, but are not rendered. Keyboard users get a roving
+tabindex (arrow keys move a day/week, Home returns to today). The component re-checks the date every
+minute and on focus/visibility so an Obsidian window left open overnight does not log into yesterday.
+Writes go through `use-cases/checkin.ts`; the store replaces its data object on every successful
+write, so identity-based memoisation is safe.
 
 ### Accumulation (position tracker)
 

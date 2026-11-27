@@ -604,37 +604,39 @@ export interface TranslationStrings {
   "settings.expenseCategories": string;
   "settings.categoriesDesc.expense": string;
 
-  // Habit heatmap (workbench)
-  "habit.title": string;
-  "habit.status.done": string;
-  "habit.status.none": string;
-  "habit.streak": string;
-  "habit.view.week": string;
-  "habit.view.month": string;
-  "habit.legend.less": string;
-  "habit.legend.more": string;
-  "habit.today": string;
-  "habit.empty": string;
-  "habit.emptyAction": string;
-  "habit.manage": string;
-  "habit.manage.done": string;
-  "habit.manage.placeholder": string;
-  "habit.manage.add": string;
-  "habit.manage.remove": string;
-  "habit.monthTitle": string;
-  "habit.prevMonth": string;
-  "habit.nextMonth": string;
-  "habit.dayLabel": string;
-  "habit.dayEvents": string;
-  "habit.dayEmpty": string;
-  "habit.monthCount": string;
+  // Check-in heatmap (workbench)
+  "checkin.title": string;
+  "checkin.status.done": string;
+  "checkin.status.none": string;
+  "checkin.streak": string;
+  "checkin.legend.less": string;
+  "checkin.legend.more": string;
+  "checkin.today": string;
+  "checkin.empty": string;
+  "checkin.manage": string;
+  "checkin.manage.done": string;
+  "checkin.manage.note": string;
+  "checkin.manage.placeholder": string;
+  "checkin.manage.add": string;
+  "checkin.manage.remove": string;
+  "checkin.dayLabel": string;
+  "checkin.dayEvents": string;
+  "checkin.dayEmpty": string;
+  "checkin.dayFuture": string;
+  "checkin.rangeSummary": string;
+  "checkin.logPlaceholder": string;
+  "checkin.log": string;
+  "checkin.adhocHint": string;
+  "checkin.listSeparator": string;
 
   // Common command feedback (use-cases)
-  "modal.habit.invalidName": string;
-  "modal.habit.invalidDate": string;
-  "modal.habit.duplicate": string;
-  "modal.habit.added": string;
-  "modal.habit.removed": string;
+  "modal.checkin.invalidName": string;
+  "modal.checkin.invalidDate": string;
+  "modal.checkin.invalidChars": string;
+  "modal.checkin.alreadyLogged": string;
+  "modal.checkin.duplicateItem": string;
+  "modal.checkin.itemAdded": string;
+  "modal.checkin.itemRemoved": string;
   "modal.common.saveFailed": string;
   "modal.common.deleteFailed": string;
   "modal.common.deletePartial": string;

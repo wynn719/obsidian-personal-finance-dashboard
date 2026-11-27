@@ -5,7 +5,7 @@ import { FinanceCalculator } from "../domain/calculator";
 import { FinanceSettings } from "../domain/models";
 import { FinanceApp } from "../react/dashboard-app";
 import type { AccumulationStore } from "../accumulation/store";
-import type { HabitStore } from "../storage/habits-store";
+import type { CheckinStore } from "../storage/checkins-store";
 import type { FinanceFormSpec } from "../react/forms/form-registry";
 import { t } from "../i18n";
 
@@ -16,7 +16,7 @@ export class FinanceDashboardView extends ItemView {
   private calculator: FinanceCalculator;
   private settings: FinanceSettings;
   private accumulationStore: AccumulationStore;
-  private habitStore: HabitStore;
+  private checkinStore: CheckinStore;
   private root: Root | null = null;
 
   private formOpener: ((spec: FinanceFormSpec) => void) | null = null;
@@ -28,14 +28,14 @@ export class FinanceDashboardView extends ItemView {
     calculator: FinanceCalculator,
     settings: FinanceSettings,
     accumulationStore: AccumulationStore,
-    habitStore: HabitStore,
+    checkinStore: CheckinStore,
   ) {
     super(leaf);
     this.store = store;
     this.calculator = calculator;
     this.settings = settings;
     this.accumulationStore = accumulationStore;
-    this.habitStore = habitStore;
+    this.checkinStore = checkinStore;
   }
 
   getViewType(): string {
@@ -91,7 +91,7 @@ export class FinanceDashboardView extends ItemView {
         settings={this.settings}
         onFormHandlerReady={this.onFormHandlerReady}
         accumulationStore={this.accumulationStore}
-        habitStore={this.habitStore}
+        checkinStore={this.checkinStore}
       />,
     );
   }

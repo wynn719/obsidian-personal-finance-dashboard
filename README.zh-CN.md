@@ -24,6 +24,7 @@
   - **年线策略信号** — 中证红利低波动100（930955）相对 250 日均线的偏离度，自动判定买入 / 持有 / 卖出甜区 / 过热四区间；盘中用实时价补上「今天」这根日线，刷新后不会停在前一交易日
   - **高股息 TTM** — 9 只 A 股跟踪池：最近一次已实施年报 + 中期每股分红 ÷ 实时股价
   - **美股 ETF 溢价监控** — 16 只纳指 / 标普500 QDII ETF：实时溢价率（对比最新净值）、费率与规模，≤3% 标的自动高亮（可切换全部）
+- 🔥 **热力记录** — 工作台模块，用 GitHub 风格的近 3 个月热力图记录每天做了什么；快捷项一键打卡，也能当天临时记一件不常设的事；热力深浅 = 当天记录条数，删除快捷项不丢历史（数据存于独立的 `Checkins.md`）
 - 📦 **分批建仓跟踪** — 先定预算、再拆阶段、最后用真实成交校验计划：
   - 每个阶段两种触发方式：相对「锁定的首次参考价」跌幅，或直接指定目标价
   - 三种金额策略（固定 / 递增 / 自定义），预算实时校验：已分配、未分配、各阶段占比
@@ -81,7 +82,7 @@
 | Tab | 内容 |
 |---|---|
 | **主页** | 当前总资产、资产配置偏离、资产分布环形图、股票持仓树图 + 行情刷新（不受统计周期过滤） |
-| **工作台** | 红利低波 100 年线信号、美股 ETF 溢价监控置顶，其后建仓卡 + 持仓股票跟踪 + 高股息 TTM |
+| **工作台** | 热力记录卡置顶，其后红利低波 100 年线信号 + 美股 ETF 溢价监控 + 建仓卡 + 持仓股票跟踪 + 高股息 TTM |
 | **资产配置** | 区间收入 / 支出 / 结余 / 股息指标、股息汇总、两张图表、月度总览、现金流明细、经常性支出 |
 
 两边的挂载策略刻意不同：进入建仓视图时，工作台面板只是隐藏而不卸载，返回后各信号卡的筛选/展开状态还在；资产配置面板在切换时重建，让 Chart.js 量到真实容器而不是 `display:none` 的零宽容器。
@@ -203,6 +204,7 @@
     ├── 2025.md
     ├── 2026.md
     ├── Misc.md                        ← 非年度数据（股票持仓、信号缓存）
+    ├── Checkins.md                    ← 热力记录（快捷项 + 每日记录）
     └── Investment/
         └── Accumulation/
             ├── plans/                 ← 每个计划一个文件，如 600519-pl_7f3k2m9q.md
@@ -317,6 +319,31 @@
 - `Index Signal` —— `Zone` 取 `buy` / `hold` / `sell` / `overheat`；`Deviation%` = 收盘 ÷ MA250 − 1
 - `Dividend Yields` —— `DivType` 为 `semi`（年报 + 中期）或 `annual`；`Pending` 为空表示最新年报已实施
 - `ETF Premiums` —— `Premium%` 相对最新已公布净值（负值为折价）；`Scale` 单位为亿元
+
+#### 热力记录（Checkins.md）
+
+工作台「热力记录」卡的数据存放在独立文件（默认 `Finance/Checkins.md`）：
+
+```markdown
+# Items
+
+| Name |
+|------|
+| 跑步 |
+| 阅读 |
+
+# Logs
+
+| Date | Item |
+|------|------|
+| 2026-11-26 | 跑步 |
+| 2026-11-26 | 看展 |
+```
+
+- `Items` 是快捷项，只是底部的常用按钮；`Logs` 才是记录本身，可以写任何事（上例的「看展」就不在 `Items` 里）
+- 同一天同一名称只保留一行；热力深浅 = 当天记录条数（4 条及以上最深）
+- 删除快捷项不会删除它的历史；要取消某条记录，点该天的条目即可，也可以直接改文件
+- 旧版 `Finance/Habits.md` 会在首次加载时自动改名为 `Checkins.md`
 
 #### 建仓计划（每个计划一个文件）
 
@@ -469,7 +496,7 @@ src/
 - **年度一文件、计划一文件** —— 年度数据便于逐年对比；计划独立成文，手改、归档、diff 都简单
 - **Preact UI 层** —— 组件用 React 风格 JSX 编写，运行时由 Preact 承载（esbuild 把 `react` 别名到 `preact/compat`）；视图外壳仍是 Obsidian 原生（`ItemView` + `createRoot`）
 - **容器驱动的响应式** —— 在视图容器上挂 `ResizeObserver`，推导 `full` / `compact` / `mobile` 三档，通过 `data-layout` 属性 + Context 下发；组件不猜视口宽度（修掉 Obsidian 分栏时「视口宽、叶片窄」的失配）
-- **观察者模式** —— `DataStore` 与 `AccumulationStore` 各自在数据变化时通知 UI 重渲染
+- **观察者模式** —— `DataStore`、`AccumulationStore` 与 `CheckinStore` 各自在数据变化时通知 UI 重渲染
 - **手动刷新 + 落盘缓存** —— 行情、年线信号、股息率、ETF 溢价只在点击时拉取，结果写入 `Misc.md`，没有后台轮询
 - **建仓模块不接行情** —— 价格只手动录入，不下单；「到触发价」永远不被当作买入信号
 - **金额用整数分** —— 建仓模块所有金额以整数分存储，只在解析/写盘两个边界取整，Markdown 里不会积累浮点尾巴
@@ -495,7 +522,7 @@ npm install
 npm run build
 ```
 
-`fixture/` 是一个可直接打开的 Obsidian Vault，含示例财务数据（`Finance/2025.md`、`Finance/2026.md`、`Finance/Misc.md`），以及一份示例建仓计划（`Finance/Investment/Accumulation/plans/600519-pl_sample01.md`）。用 Obsidian 打开它并启用插件即可开始调试。
+`fixture/` 是一个可直接打开的 Obsidian Vault，含示例财务数据（`Finance/2025.md`、`Finance/2026.md`、`Finance/Misc.md`、`Finance/Checkins.md`），以及一份示例建仓计划（`Finance/Investment/Accumulation/plans/600519-pl_sample01.md`）。用 Obsidian 打开它并启用插件即可开始调试。
 
 > 💡 `npm run setup-fixture` 会把 fixture vault 里的三个插件文件（`main.js` / `manifest.json` / `styles.css`）以**文件级软链**指向仓库根的构建产物，所以日常只开 `npm run dev` 就够，改完在 Obsidian 里 Cmd+R 生效。不要软链整个插件目录 —— 那两次把链接指到了 `dist/`，读到的是旧包。
 

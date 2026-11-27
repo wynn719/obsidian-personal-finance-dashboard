@@ -13,12 +13,12 @@ working in this repository.
 ## 1. What this project is
 
 An [Obsidian](https://obsidian.md) community plugin: a personal finance dashboard (assets,
-income/expense, dividends, staged position building, workbench market signals, habit heatmap).
+income/expense, dividends, staged position building, workbench market signals, check-in heatmap).
 
 - **Language/UI**: TypeScript + Preact 10 (React-style JSX, `react` → `preact/compat`) + Chart.js 4.
   `styles.css` is hand-written CSS with `--fd-*` custom properties; no CSS framework.
 - **Storage**: Markdown in the user's vault is the source of truth — per-year files
-  (`Finance/2025.md`), `Finance/Misc.md`, `Finance/Habits.md`, and one file per accumulation plan.
+  (`Finance/2025.md`), `Finance/Misc.md`, `Finance/Checkins.md`, and one file per accumulation plan.
 - **Build**: esbuild bundles to a repo-root `main.js`; `obsidian` is an external module supplied by
   the Obsidian runtime. The plugin runs in Obsidian's Electron renderer (Chromium + Node 20).
 - **Runtime deps stay small**: `chart.js`, `chartjs-chart-treemap`, `preact`. Do not add a UI
@@ -50,13 +50,13 @@ src/
 ├── settings.ts              Obsidian settings tab (SettingsHost, not the plugin class)
 ├── i18n.ts                  t() / setLocale() / getLocale()
 ├── domain/                  pure: models, period, recurring, calculator, valuation, finance-reader,
-│                            market-code, holdings-tracker, habits
+│                            market-code, holdings-tracker, checkins
 ├── storage/                 vault IO + Markdown formats
 │   ├── finance-markdown.ts  year files: Markdown ⇄ FinanceData (pure)
 │   ├── misc-markdown.ts     Misc.md ⇄ MiscData (pure)
-│   ├── habits-markdown.ts   Habits.md ⇄ HabitData (pure)
+│   ├── checkins-markdown.ts Checkins.md ⇄ CheckinData (pure)
 │   ├── finance-repository.ts DataStore: year files + Misc.md IO, watching, observer
-│   ├── habits-store.ts      HabitStore (vault.adapter, write queue, content hash)
+│   ├── checkins-store.ts    CheckinStore (vault.adapter, write queue, content hash)
 │   └── (accumulation IO lives in src/accumulation/store.ts)
 ├── use-cases/               validated write commands + market refresh orchestration
 ├── services/                remote market data (quote / index signal / ETF premium / dividend yield)
@@ -73,7 +73,7 @@ src/
 │   └── forms/               form specs + form-page shell + form-registry
 └── views/dashboard-view.tsx ItemView shell: createRoot(FinanceApp)
 
-tests/{accumulation,finance,habits,market,misc}/   suite entry.mjs + *.test.mjs
+tests/{accumulation,finance,checkins,market,misc}/  suite entry.mjs + *.test.mjs
 tests/stubs/obsidian.mjs                           obsidian stub (Notice → globalThis.__FD_NOTICES__)
 fixture/                                           sample vault (Finance/*.md + an accumulation plan)
 scripts/{test.mjs,setup-fixture.sh}                harness + fixture symlink script
@@ -84,7 +84,7 @@ docs/                                              ARCHITECTURE.md, ACCUMULATION
 ## 4. Architecture in one page
 
 **Runtime wiring** (`src/main.ts`): load settings (with `dataFilePath` → `dataFolderPath`
-migration) → `DataStore.load()` + `startWatching()` → `AccumulationStore` and `HabitStore` →
+migration) → `DataStore.load()` + `startWatching()` → `AccumulationStore` and `CheckinStore` →
 `FinanceCalculator(store)` → register the view, ribbon icon, commands, settings tab.
 
 **Dependency direction is one-way**: `views` → `react` → `use-cases` → `domain`/`storage`. The
@@ -101,8 +101,9 @@ accumulation modules — those run in Node under `npm test`.
   notifies listeners (`isSaving` + 500 ms delay suppresses self-triggering).
 - `AccumulationStore` (`accumulation/store.ts`): one Markdown file per plan, per-plan write queue,
   content-hash self-trigger suppression, archive instead of delete, parse failures are read-only.
-- `HabitStore` (`storage/habits-store.ts`): single `{dataFolder}/Habits.md`, same adapter-only IO
-  semantics as the accumulation store.
+- `CheckinStore` (`storage/checkins-store.ts`): single `{dataFolder}/Checkins.md`, same
+  adapter-only IO semantics as the accumulation store. Legacy `Habits.md` is renamed on first load.
+  Shortcut items are optional quick buttons; logs are the source of truth and survive item deletion.
 
 **Write path**: forms describe input and call a use-case; the use-case validates, builds the record,
 calls the store and returns `CommandResult<T>` with a translation key on failure. The **only** place
@@ -137,7 +138,7 @@ Full details, per-module behaviour and data-format rules: **`docs/ARCHITECTURE.m
 - `tests/finance/` — calculator & view models, period, recurring, valuation, Markdown formats,
   `DataStore` cross-year logic, every `use-cases/`, plus a **fixture integration test** that loads
   the real `fixture/Finance/*.md` and verifies save → reload symmetry
-- `tests/habits/` — habit domain math, `Habits.md` round-trip, habit use-cases
+- `tests/checkins/` — check-in domain math, `Checkins.md` round-trip/migration, store IO, use-cases
 - `tests/market/` — symbol/market mapping, ETF premium parsing, dividend TTM, index MA250 signal
 - `tests/misc/` — `Misc.md` round-trips, holdings tracker math, tab a11y, `runCommand` feedback
 
@@ -148,7 +149,7 @@ UI (DOM) behaviour is not covered by unit tests — verify it in the fixture vau
 ## 6. Conventions
 
 - **Markdown is the API**: every format must round-trip and stay hand-editable. Parser/serializer
-  pairs live together (year files, `Misc.md`, `Habits.md`, accumulation plans) and keep unknown
+  pairs live together (year files, `Misc.md`, `Checkins.md`, accumulation plans) and keep unknown
   sections/keys intact. Document format changes in `README.md`, `README.zh-CN.md`, `docs/ACCUMULATION.md`.
 - **Money as text**: parse numeric cells with `parseFloat` so cents survive; `roundAmount()` is the
   single rounding boundary in `shared/money.ts`. The accumulation module stores integer cents
@@ -167,7 +168,7 @@ UI (DOM) behaviour is not covered by unit tests — verify it in the fixture vau
   `ItemView` only for the shell, `Setting` only in `settings.ts`.
 - **Comments**: match the file's language (the codebase uses both English and Chinese); explain why,
   not what. Keep comments short and factual.
-- **Commits**: Conventional Commits with a scope — `feat(habits): …`, `fix(ui): …`, `refactor(nav): …`
+- **Commits**: Conventional Commits with a scope — `feat(checkins): …`, `fix(ui): …`, `refactor(nav): …`
   — one logical change per commit, imperative mood. Do not reformat unrelated code.
 - **Dependencies**: adding a runtime dependency needs a real justification in the change; never add a
   test framework.

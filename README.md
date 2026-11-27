@@ -24,6 +24,7 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
   - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
   - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price
   - **US ETF premium monitor** — 16 Nasdaq / S&P 500 QDII ETFs: live premium vs latest NAV, fee & scale, rows ≤ 3% highlighted (filterable)
+- 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the last 3 months; one tap for shortcuts, or type a one-off entry for the selected day; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
 - 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and track real fills against the plan:
   - Two trigger modes per stage: drawdown vs the locked reference buy price, or an explicit target price
   - Three amount strategies (fixed / increasing / custom) with live budget validation — allocated, unallocated, and per-stage share
@@ -81,7 +82,7 @@ On mobile (<768) the Home and Allocation headers no longer crowd a row of action
 | Tab | Contents |
 |-----|----------|
 | **Home** | Current total assets, allocation vs target, asset-distribution doughnut, stock holdings treemap + quote refresh (no period filtering) |
-| **Workbench** | MA250 strategy signal + ETF premium monitor at the top, followed by the position tracker card, holdings tracker and high-dividend TTM |
+| **Workbench** | Check-in heatmap at the top, followed by the MA250 strategy signal + ETF premium monitor, the position tracker card, holdings tracker and high-dividend TTM |
 | **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details, recurring expenses |
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
@@ -203,6 +204,7 @@ your-vault/
     ├── 2025.md
     ├── 2026.md
     ├── Misc.md                        ← non-yearly data (holdings, signal caches)
+    ├── Checkins.md                    ← check-in heatmap (shortcuts + daily logs)
     └── Investment/
         └── Accumulation/
             ├── plans/                 ← one file per plan, e.g. 600519-pl_7f3k2m9q.md
@@ -317,6 +319,31 @@ Non-yearly data lives in a standalone file (default `Finance/Misc.md`). Each `#`
 - `Index Signal` — `Zone` is `buy` / `hold` / `sell` / `overheat`; `Deviation%` is close ÷ MA250 − 1
 - `Dividend Yields` — `DivType` is `semi` (annual + interim) or `annual`; an empty `Pending` cell means the latest annual report is already implemented
 - `ETF Premiums` — `Premium%` is vs the latest published NAV (negative = discount); `Scale` is in 100M CNY
+
+#### Check-in Heatmap (`Checkins.md`)
+
+The workbench heatmap stores its data in a standalone file (default `Finance/Checkins.md`):
+
+```markdown
+# Items
+
+| Name |
+|------|
+| Running |
+| Reading |
+
+# Logs
+
+| Date | Item |
+|------|------|
+| 2026-11-26 | Running |
+| 2026-11-26 | Gallery visit |
+```
+
+- `Items` is the optional shortcut palette; `Logs` is the source of truth and may name anything (the gallery visit above is not in `Items`)
+- One row per day per label; heat depth = number of logs that day (4+ is the darkest)
+- Deleting a shortcut keeps its history; click the chip on a day to remove a single log, or edit the file directly
+- A legacy `Finance/Habits.md` is renamed to `Checkins.md` on first load
 
 #### Accumulation plans — one file per plan
 
@@ -466,7 +493,7 @@ src/
 - **Per-Year Files, Per-Plan Files** — Yearly data stays comparable year over year; a plan is its own file so hand-editing, archiving and diffing stay trivial
 - **Preact UI Layer** — Components are written with React-style JSX and run on Preact (esbuild aliases `react` → `preact/compat`); the view shell stays native Obsidian (`ItemView` + `createRoot`)
 - **Container-Driven Responsive Layout** — A `ResizeObserver` on the view container derives a `full` / `compact` / `mobile` layout and dispatches it via a `data-layout` attribute + context; components consume that instead of guessing from the viewport (fixes the Obsidian split-pane mismatch)
-- **Observer Pattern** — `DataStore` and `AccumulationStore` each notify the UI on any data change for automatic re-rendering
+- **Observer Pattern** — `DataStore`, `AccumulationStore` and `CheckinStore` each notify the UI on any data change for automatic re-rendering
 - **Manual Refresh, Cached to Disk** — Market data modules (quotes, index signal, dividend yields, ETF premiums) fetch only on demand and persist their last result to `Misc.md`, so the view stays current without background polling
 - **No Live Prices in the Tracker** — The position tracker deliberately takes manual prices only. It never places orders, and “price hit the trigger” is never treated as a buy signal
 - **Integer Cents** — All money in the tracker is stored as integer cents, rounded only at the parse/write boundary, so Markdown never accumulates float artefacts
@@ -492,7 +519,7 @@ npm install
 npm run build
 ```
 
-The `fixture/` directory is a ready-to-use Obsidian vault with sample financial data (`Finance/2025.md`, `Finance/2026.md`, `Finance/Misc.md`) plus a sample position plan (`Finance/Investment/Accumulation/plans/600519-pl_sample01.md`). Open it as a vault in Obsidian and enable the plugin to start testing.
+The `fixture/` directory is a ready-to-use Obsidian vault with sample financial data (`Finance/2025.md`, `Finance/2026.md`, `Finance/Misc.md`, `Finance/Checkins.md`) plus a sample position plan (`Finance/Investment/Accumulation/plans/600519-pl_sample01.md`). Open it as a vault in Obsidian and enable the plugin to start testing.
 
 > 💡 `npm run setup-fixture` points the fixture vault's three plugin files (`main.js` / `manifest.json` / `styles.css`) at the **repo-root build output** with file-level symlinks, so `npm run dev` alone is enough for watch-driven iteration — reload the plugin in Obsidian (Cmd/Ctrl+R) to pick up a rebuild. Never symlink the whole plugin folder: that has twice ended up pointing at `dist/` and silently loading a stale bundle.
 

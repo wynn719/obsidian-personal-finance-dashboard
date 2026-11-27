@@ -631,7 +631,37 @@ export const en: TranslationStrings = {
   "settings.categoriesDesc.expense":
     "Comma-separated list of expense categories",
 
+  // Habit heatmap (workbench)
+  "habit.title": "Activity",
+  "habit.status.done": "Done today",
+  "habit.status.none": "Not yet today",
+  "habit.streak": "{days}-day streak",
+  "habit.view.week": "Week",
+  "habit.view.month": "Month",
+  "habit.legend.less": "Less",
+  "habit.legend.more": "More",
+  "habit.today": "Today",
+  "habit.empty": "No shortcuts yet — add one to start checking in.",
+  "habit.emptyAction": "Add shortcut",
+  "habit.manage": "Manage shortcuts",
+  "habit.manage.done": "Done",
+  "habit.manage.placeholder": "New shortcut, e.g. Running",
+  "habit.manage.add": "Add",
+  "habit.manage.remove": "Delete “{name}” and its history",
+  "habit.monthTitle": "{month}/{year}",
+  "habit.prevMonth": "Previous month",
+  "habit.nextMonth": "Next month",
+  "habit.dayLabel": "{month}/{day} {weekday}",
+  "habit.dayEvents": "{date}: {events}",
+  "habit.dayEmpty": "{date}: no activity",
+  "habit.monthCount": "{days} days this month",
+
   // Common command feedback (use-cases)
+  "modal.habit.invalidName": "The name cannot be empty.",
+  "modal.habit.invalidDate": "Invalid date.",
+  "modal.habit.duplicate": "That shortcut already exists.",
+  "modal.habit.added": "Added “{name}”.",
+  "modal.habit.removed": "Deleted “{name}”.",
   "modal.common.saveFailed": "Could not save — the vault write failed.",
   "modal.common.deleteFailed": "Could not delete — the vault write failed.",
   "modal.common.deletePartial":

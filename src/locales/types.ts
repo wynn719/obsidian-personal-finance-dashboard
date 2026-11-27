@@ -604,7 +604,37 @@ export interface TranslationStrings {
   "settings.expenseCategories": string;
   "settings.categoriesDesc.expense": string;
 
+  // Habit heatmap (workbench)
+  "habit.title": string;
+  "habit.status.done": string;
+  "habit.status.none": string;
+  "habit.streak": string;
+  "habit.view.week": string;
+  "habit.view.month": string;
+  "habit.legend.less": string;
+  "habit.legend.more": string;
+  "habit.today": string;
+  "habit.empty": string;
+  "habit.emptyAction": string;
+  "habit.manage": string;
+  "habit.manage.done": string;
+  "habit.manage.placeholder": string;
+  "habit.manage.add": string;
+  "habit.manage.remove": string;
+  "habit.monthTitle": string;
+  "habit.prevMonth": string;
+  "habit.nextMonth": string;
+  "habit.dayLabel": string;
+  "habit.dayEvents": string;
+  "habit.dayEmpty": string;
+  "habit.monthCount": string;
+
   // Common command feedback (use-cases)
+  "modal.habit.invalidName": string;
+  "modal.habit.invalidDate": string;
+  "modal.habit.duplicate": string;
+  "modal.habit.added": string;
+  "modal.habit.removed": string;
   "modal.common.saveFailed": string;
   "modal.common.deleteFailed": string;
   "modal.common.deletePartial": string;

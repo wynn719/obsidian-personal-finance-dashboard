@@ -105,6 +105,19 @@
   --fd-segment-active-bg: var(--background-primary, #ffffff);
   --fd-segment-active-shadow: var(--fd-shadow-sm);
 
+  /* 运动打卡热力阶梯（0 = 未运动，4 = 四个及以上活动）。
+     绿阶终点取 --fd-down 同色，避免和「跌/负」语义色打架却又是另一种绿。 */
+  --fd-heat-0: #ebedf0;
+  --fd-heat-1: #d8f0e4;
+  --fd-heat-2: #a9dfc8;
+  --fd-heat-3: #4fbf94;
+  --fd-heat-4: #0e8a5f;
+  --fd-heat-fg-0: #6b7280;
+  --fd-heat-fg-1: #0b6b4a;
+  --fd-heat-fg-2: #0b5c40;
+  --fd-heat-fg-3: #ffffff;
+  --fd-heat-fg-4: #ffffff;
+
   /* 间距（8px 基） */
   --fd-space-1: 4px;
   --fd-space-2: 8px;
@@ -188,6 +201,17 @@
   /* 深色选中块必须比轨道更亮：半透明白压在任何主题底色上都成立 */
   --fd-segment-active-bg: rgba(255, 255, 255, 0.12);
   --fd-segment-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  /* 暗色热力阶梯：越深越亮（与 GitHub 暗色一致），文字在深档转深色 */
+  --fd-heat-0: rgba(255, 255, 255, 0.06);
+  --fd-heat-1: #123a2c;
+  --fd-heat-2: #17603f;
+  --fd-heat-3: #22945f;
+  --fd-heat-4: #3ddc97;
+  --fd-heat-fg-0: #8b8f94;
+  --fd-heat-fg-1: #a9e0c6;
+  --fd-heat-fg-2: #d6f0e5;
+  --fd-heat-fg-3: #ffffff;
+  --fd-heat-fg-4: #06231a;
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -3770,4 +3794,448 @@
 .finance-settings select,
 .finance-settings textarea {
   font-family: var(--fd-font-sans);
+}
+
+/* ════════════════════════════════════════════════════════════
+   19. 运动打卡热力图（工作台）
+   ════════════════════════════════════════════════════════════ */
+/* 周 / 月共用一套格子：7 列等分，格宽由容器决定。
+   注意所有按钮选择器都要带容器前缀（≥0,2,0）——
+   Obsidian 的 button:not(.clickable-icon) 是 (0,1,1)，会压掉单类名的宽度/内边距/背景。 */
+.finance-habit-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.finance-habit-grid[data-view="month"] {
+  gap: 5px;
+}
+
+.finance-habit-grid .finance-habit-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 78px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+  background-color: var(--fd-heat-0);
+  color: var(--fd-heat-fg-0);
+  font-family: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.finance-habit-grid .finance-habit-cell:hover {
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+}
+
+.finance-habit-cell[data-level="0"] {
+  background-color: var(--fd-heat-0);
+  color: var(--fd-heat-fg-0);
+}
+.finance-habit-cell[data-level="1"] {
+  background-color: var(--fd-heat-1);
+  color: var(--fd-heat-fg-1);
+}
+.finance-habit-cell[data-level="2"] {
+  background-color: var(--fd-heat-2);
+  color: var(--fd-heat-fg-2);
+}
+.finance-habit-cell[data-level="3"] {
+  background-color: var(--fd-heat-3);
+  color: var(--fd-heat-fg-3);
+}
+.finance-habit-cell[data-level="4"] {
+  background-color: var(--fd-heat-4);
+  color: var(--fd-heat-fg-4);
+}
+
+.finance-habit-cell[data-selected="1"] {
+  outline: 2px solid var(--fd-down);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.finance-habit-cell:focus-visible {
+  outline: 2px solid var(--fd-down);
+  outline-offset: 1px;
+}
+
+.finance-habit-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.finance-habit-cell[data-today="1"] .finance-habit-cell-head {
+  opacity: 1;
+}
+
+.finance-habit-cell[data-today="1"] .finance-habit-cell-weekday {
+  font-weight: 600;
+}
+
+.finance-habit-cell-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+  opacity: 0.85;
+}
+
+.finance-habit-cell-date {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.finance-habit-cell-events {
+  height: 13px;
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+
+/* 月视图：格子只留日期数字，高度压到 38px，一个屏幕看完整月 */
+.finance-habit-grid[data-view="month"] .finance-habit-cell {
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.finance-habit-grid[data-view="month"] .finance-habit-cell-date {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.finance-habit-grid[data-view="month"] .finance-habit-cell[data-today="1"] .finance-habit-cell-date {
+  font-weight: 600;
+}
+
+.finance-habit-grid[data-view="month"] .finance-habit-cell[data-today="1"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: currentColor;
+  transform: translateX(-50%);
+}
+
+.finance-habit-blank {
+  height: 38px;
+  border-radius: 8px;
+  background-color: var(--fd-heat-0);
+  opacity: 0.3;
+}
+
+.finance-habit-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 4px;
+  font-size: var(--fd-meta-font);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.finance-habit-monthnav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.finance-habit-monthnav .finance-habit-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--fd-radius-sm);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.finance-habit-monthnav .finance-habit-nav:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.finance-habit-monthlabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-normal);
+}
+
+.finance-habit-monthcount {
+  margin-left: auto;
+  font-size: var(--fd-meta-font);
+  color: var(--text-muted);
+}
+
+.finance-habit-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: var(--fd-meta-font);
+  color: var(--text-muted);
+}
+
+.finance-habit-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.finance-habit-swatch[data-level="0"] { background-color: var(--fd-heat-0); }
+.finance-habit-swatch[data-level="1"] { background-color: var(--fd-heat-1); }
+.finance-habit-swatch[data-level="2"] { background-color: var(--fd-heat-2); }
+.finance-habit-swatch[data-level="3"] { background-color: var(--fd-heat-3); }
+.finance-habit-swatch[data-level="4"] { background-color: var(--fd-heat-4); }
+
+/* 底部打卡条：作用于「选中日」（默认今天） */
+.finance-habit-daybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.finance-habit-daylabel {
+  margin-right: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.finance-habit-daybar .finance-habit-chip {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.finance-habit-daybar .finance-habit-chip:hover {
+  border-color: var(--fd-down);
+  color: var(--fd-down);
+  background-color: transparent;
+}
+
+.finance-habit-daybar .finance-habit-chip[data-on="1"] {
+  border-color: var(--fd-heat-4);
+  background-color: var(--fd-heat-4);
+  color: var(--fd-heat-fg-4);
+}
+
+.finance-habit-daybar .finance-habit-chip[data-on="1"]:hover {
+  border-color: var(--fd-heat-4);
+  color: var(--fd-heat-fg-4);
+}
+
+/* 条目管理：仅替换底部打卡条，热力图本身保持可见 */
+.finance-habit-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.finance-habit-manage-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.finance-habit-manage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background-color: var(--fd-track);
+  font-size: 12px;
+  color: var(--text-normal);
+}
+
+.finance-habit-manage .finance-habit-manage-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.finance-habit-manage .finance-habit-manage-del:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.finance-habit-add {
+  display: flex;
+  gap: 6px;
+}
+
+.finance-habit-manage .finance-habit-input {
+  flex: 1;
+  height: 30px;
+  min-height: 0;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.finance-habit-manage .finance-habit-add-btn {
+  width: auto;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--fd-radius-sm);
+  background-color: var(--fd-heat-4);
+  box-shadow: none;
+  color: var(--fd-heat-fg-4);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.finance-habit-manage .finance-habit-add-btn:hover {
+  background-color: var(--fd-heat-3);
+}
+
+.finance-habit-manage .finance-habit-add-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.finance-habit-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 窄屏：格子矮一档，数字小一号，保证 7 列仍然指得准 */
+[data-layout="mobile"] .finance-habit-grid .finance-habit-cell {
+  height: 66px;
+  padding: 6px 7px;
+  border-radius: 8px;
+}
+
+[data-layout="mobile"] .finance-habit-cell-date {
+  font-size: 16px;
+}
+
+[data-layout="mobile"] .finance-habit-cell-events {
+  display: none;
+}
+
+[data-layout="mobile"] .finance-habit-cell-dots {
+  display: flex;
+}
+
+[data-layout="mobile"] .finance-habit-grid[data-view="month"] .finance-habit-cell {
+  height: 34px;
+  padding: 0;
+}
+
+[data-layout="mobile"] .finance-habit-blank {
+  height: 34px;
+}
+
+/* 窄卡（单栏瀑布流 / 手机）：条目名放不下，改成一排小圆点；
+   星期标签禁止换行，否则两行会把日期顶出格。 */
+.finance-habit-cell-weekday {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.finance-habit-cell-dots {
+  display: none;
+  align-items: center;
+  gap: 3px;
+  height: 13px;
+}
+
+.finance-habit-cell-pip {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: currentColor;
+  opacity: 0.8;
+}
+
+.finance-habit-section {
+  container-type: inline-size;
+}
+
+@container (max-width: 470px) {
+  .finance-habit-cell {
+    height: 68px;
+    padding: 6px 7px;
+  }
+
+  .finance-habit-cell-date {
+    font-size: 17px;
+  }
+
+  .finance-habit-cell-events {
+    display: none;
+  }
+
+  .finance-habit-cell-dots {
+    display: flex;
+  }
 }

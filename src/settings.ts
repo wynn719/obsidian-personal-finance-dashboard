@@ -18,6 +18,9 @@ export interface SettingsHost {
   accumulationStore: {
     setFolderPath(path: string): void;
   };
+  habitStore: {
+    setFilePath(path: string): void;
+  };
 }
 
 export class FinanceSettingTab extends PluginSettingTab {
@@ -75,6 +78,7 @@ export class FinanceSettingTab extends PluginSettingTab {
             if (trimmed.length > 0) {
               settings.dataFolderPath = trimmed;
               this.plugin.dataStore.setDataFolderPath(trimmed);
+              this.plugin.habitStore.setFilePath(`${trimmed}/Habits.md`);
               await this.plugin.saveSettings();
             }
           });

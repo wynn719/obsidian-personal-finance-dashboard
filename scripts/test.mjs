@@ -38,6 +38,12 @@ const suites = [
     testDir: "tests/finance",
     env: "FINANCE_BUNDLE",
   },
+  {
+    name: "habits",
+    entry: "tests/habits/entry.mjs",
+    testDir: "tests/habits",
+    env: "HABIT_BUNDLE",
+  },
 ];
 
 let failed = false;

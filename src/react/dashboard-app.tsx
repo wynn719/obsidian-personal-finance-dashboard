@@ -34,6 +34,7 @@ import { MonthlyOverviewTable } from "./components/monthly-overview";
 import { DividendSummaryTable } from "./components/dividend-summary";
 import { CashFlowDetailsTable } from "./components/cash-flow-details";
 import { RecurringExpensesSection } from "./components/recurring-expenses";
+import { HabitHeatmapSection } from "./components/habit-heatmap";
 import { AccumulationCard } from "./components/accumulation/accumulation-card";
 import { AccumulationModule, type AccScreen } from "./components/accumulation/accumulation-module";
 import type { PlanListFilter, PlanSortKey } from "../accumulation/types";
@@ -58,6 +59,7 @@ import type { DataStore } from "../storage/finance-repository";
 import type { FinanceCalculator } from "../domain/calculator";
 import type { FinanceSettings } from "../domain/models";
 import type { AccumulationStore } from "../accumulation/store";
+import type { HabitStore } from "../storage/habits-store";
 
 function ChartContainer({
   icon,
@@ -126,6 +128,7 @@ function FinanceAppContent({
   settings,
   onFormHandlerReady,
   accumulationStore,
+  habitStore,
 }: FinanceAppProps) {
   const { layout } = useLayout();
   // 同一个 DOM 里可能同时存在多个仪表盘 leaf；模块级自增前缀避免 id 冲突。
@@ -579,6 +582,7 @@ function FinanceAppContent({
           data-active={tab === "workbench"}
         >
           <Masonry maxCols={3}>
+            <HabitHeatmapSection store={habitStore} />
             <IndexSignalSection store={store} />
             <EtfPremiumSection store={store} />
             <AccumulationCard
@@ -714,4 +718,6 @@ export interface FinanceAppProps {
     | null;
   /** 分批建仓（Position Tracker） */
   accumulationStore: AccumulationStore;
+  /** 运动打卡（工作台热力图） */
+  habitStore: HabitStore;
 }

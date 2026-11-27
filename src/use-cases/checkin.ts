@@ -11,7 +11,6 @@ import { hasDate, hasText } from "./validation";
 export interface CheckinPort {
   getData(): CheckinData;
   toggle(date: string, label: string): Promise<void>;
-  addLog(date: string, label: string): Promise<void>;
   addItem(name: string): Promise<void>;
   removeItem(name: string): Promise<void>;
 }
@@ -43,33 +42,6 @@ export async function toggleCheckin(
     return fail("modal.common.saveFailed");
   }
   return ok(!wasOn);
-}
-
-/** 当天临时记一件事；不要求它已经是快捷项，也不自动加进快捷项。 */
-export async function addCheckinLog(
-  store: CheckinPort,
-  date: string,
-  raw: string,
-): Promise<CommandResult<string>> {
-  const name = raw.trim();
-  if (!hasDate(date)) return fail("modal.checkin.invalidDate");
-  if (!hasText(name)) return fail("modal.checkin.invalidName");
-  if (!isSafeLabel(name)) return fail("modal.checkin.invalidChars");
-
-  const exists = store
-    .getData()
-    .logs.some((log) => log.date === date && log.label === name);
-  if (exists) {
-    return fail("modal.checkin.alreadyLogged", { date, name });
-  }
-
-  try {
-    await store.addLog(date, name);
-  } catch (error) {
-    console.error("addCheckinLog failed", error);
-    return fail("modal.common.saveFailed");
-  }
-  return ok(name);
 }
 
 export async function addCheckinItem(

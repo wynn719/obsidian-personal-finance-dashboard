@@ -25,7 +25,6 @@ import {
 } from "../../domain/checkins";
 import {
   addCheckinItem,
-  addCheckinLog,
   removeCheckinItem,
   toggleCheckin,
 } from "../../use-cases/checkin";
@@ -55,7 +54,6 @@ export function CheckinHeatmapSection({ store }: { store: CheckinStore }) {
 
   const [editing, setEditing] = useState(() => store.getData().items.length === 0);
   const [itemDraft, setItemDraft] = useState("");
-  const [logDraft, setLogDraft] = useState("");
   const graphRef = useRef<HTMLDivElement>(null);
 
   // 跨天时把「今天」推进；只有选中日还停在旧今天时才跟着走，
@@ -151,14 +149,6 @@ export function CheckinHeatmapSection({ store }: { store: CheckinStore }) {
     if (!name) return;
     const saved = await runCommand(addCheckinItem(store, name));
     if (saved) setItemDraft("");
-  };
-
-  const submitLog = async (event: FormEvent) => {
-    event.preventDefault();
-    const name = logDraft.trim();
-    if (!name) return;
-    const saved = await runCommand(addCheckinLog(store, selected, name));
-    if (saved) setLogDraft("");
   };
 
   const hasItems = data.items.length > 0;
@@ -265,22 +255,6 @@ export function CheckinHeatmapSection({ store }: { store: CheckinStore }) {
             </button>
           );
         })}
-        <form className="finance-checkin-logform" onSubmit={(event) => void submitLog(event)}>
-          <input
-            className="finance-checkin-input"
-            value={logDraft}
-            onChange={(event) => setLogDraft(event.currentTarget.value)}
-            placeholder={t("checkin.logPlaceholder")}
-            aria-label={t("checkin.logPlaceholder")}
-          />
-          <button
-            type="submit"
-            className="finance-checkin-add-btn"
-            disabled={!logDraft.trim()}
-          >
-            {t("checkin.log")}
-          </button>
-        </form>
       </div>
 
       {!hasItems && !editing ? (

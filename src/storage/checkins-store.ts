@@ -312,14 +312,6 @@ export class CheckinStore {
     });
   }
 
-  /** 只记一次，不参与开关；同一天重复添加是幂等的 */
-  async addLog(date: string, label: string): Promise<void> {
-    await this.mutate((draft) => {
-      if (draft.logs.some((log) => log.date === date && log.label === label)) return;
-      draft.logs.push({ date, label });
-    });
-  }
-
   async addItem(name: string): Promise<void> {
     await this.mutate((draft) => {
       if (draft.items.includes(name)) return;

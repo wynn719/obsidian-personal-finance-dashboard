@@ -24,7 +24,7 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
   - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
   - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price
   - **US ETF premium monitor** — 16 Nasdaq / S&P 500 QDII ETFs: live premium vs latest NAV, fee & scale, rows ≤ 3% highlighted (filterable)
-- 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the last 3 months; one tap for shortcuts, or type a one-off entry for the selected day; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
+- 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the last 3 months; one tap for shortcuts; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
 - 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and track real fills against the plan:
   - Two trigger modes per stage: drawdown vs the locked reference buy price, or an explicit target price
   - Three amount strategies (fixed / increasing / custom) with live budget validation — allocated, unallocated, and per-stage share

@@ -125,17 +125,6 @@ test("删除快捷项不会删掉它的历史记录", async () => {
   assert.match(adapter.map.get("Finance/Checkins.md"), /\| 2026-11-27 \| 跑步 \|/);
 });
 
-test("重复 addLog 是幂等的", async () => {
-  const adapter = memoryAdapter();
-  const store = makeStore(adapter);
-  await store.load();
-
-  await store.addLog("2026-11-27", "看展");
-  await store.addLog("2026-11-27", "看展");
-
-  assert.equal(store.getData().logs.length, 1);
-});
-
 test("写盘失败时内存数据保持原样", async () => {
   const adapter = memoryAdapter();
   const store = makeStore(adapter);

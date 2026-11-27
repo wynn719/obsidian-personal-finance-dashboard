@@ -98,7 +98,7 @@ field validation, record construction and orchestration:
 | Module | Responsibility |
 | --- | --- |
 | `cash-flow.ts`, `dividend.ts`, `recurring-expense.ts`, `holding.ts`, `snapshot.ts` | `saveX(store, input)` → `CommandResult<T>`; record deletes live here too |
-| `checkin.ts` | toggle a day's log, add a one-off log, add/remove shortcut items; returns the new checked state |
+| `checkin.ts` | toggle a day's log, add/remove shortcut items; returns the new checked state |
 | `month.ts` | `deleteMonth()` — a snapshot and its cash flows are two independent read-modify-writes in the same year file, so it attempts both, never lets the first failure skip the second, and reports `modal.common.deletePartial` |
 | `result.ts` | `CommandResult` + `ok()` / `fail()`; failures carry a `TranslationKey`, never a `Notice` |
 | `validation.ts` | `hasText` / `hasDate` / `hasMonth` / `parsePositiveAmount` |
@@ -229,9 +229,9 @@ currency. `components/holding-tracker.tsx` renders it with `CardHeader` + `DataT
 and weekday labels per locale. `components/checkin-heatmap.tsx` renders a GitHub-contribution-style
 13 × 7 grid: month labels sit over the week containing each month's 1st, only Mon / Wed / Fri get a
 left rail label, future days are disabled, and clicking a cell selects that day. A bottom day bar
-holds shortcut chips plus a free-text input, both acting on the selected day (defaults to today).
-Logs are independent of the shortcut palette, so a one-off "看展" does not have to become a permanent
-button, and deleting a shortcut keeps its history. Logs older than the 13-week window stay in
+holds shortcut chips acting on the selected day (defaults to today). Logs are independent of the
+shortcut palette, so deleting a shortcut keeps its history; hand-written one-off logs still render as
+dashed chips. Logs older than the 13-week window stay in
 `Checkins.md` and still count for the streak, but are not rendered. Keyboard users get a roving
 tabindex (arrow keys move a day/week, Home returns to today). The component re-checks the date every
 minute and on focus/visibility so an Obsidian window left open overnight does not log into yesterday.

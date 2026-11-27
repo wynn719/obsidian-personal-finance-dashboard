@@ -624,8 +624,6 @@ export interface TranslationStrings {
   "checkin.dayEmpty": string;
   "checkin.dayFuture": string;
   "checkin.rangeSummary": string;
-  "checkin.logPlaceholder": string;
-  "checkin.log": string;
   "checkin.adhocHint": string;
   "checkin.listSeparator": string;
 
@@ -633,7 +631,6 @@ export interface TranslationStrings {
   "modal.checkin.invalidName": string;
   "modal.checkin.invalidDate": string;
   "modal.checkin.invalidChars": string;
-  "modal.checkin.alreadyLogged": string;
   "modal.checkin.duplicateItem": string;
   "modal.checkin.itemAdded": string;
   "modal.checkin.itemRemoved": string;

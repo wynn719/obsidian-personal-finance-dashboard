@@ -3973,14 +3973,6 @@
   border-style: dashed;
 }
 
-/* 当天随手记：输入框和按钮跟快捷项同一条，窄卡自动换行到下一行 */
-.finance-checkin-logform {
-  display: flex;
-  flex: 1 1 190px;
-  gap: 6px;
-  min-width: 0;
-}
-
 .finance-checkin-section .finance-checkin-input {
   flex: 1;
   min-width: 0;

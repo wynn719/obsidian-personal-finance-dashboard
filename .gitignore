@@ -3,8 +3,20 @@ main.js
 data.json
 dist/
 .DS_Store
-.codebuddy/
-.workbuddy/memory/2026-**.md
+
+# Tool-local AI state. Canonical agent guidance is AGENTS.md (CODEBUDDY.md is a symlink to it);
+# canonical skills are .agents/skills, symlinked from each tool's folder.
+.codebuddy/*
+!.codebuddy/skills
+.workbuddy/memory/*.md
+!.workbuddy/memory/MEMORY.md
+
+# Working files written by the design-taste-frontend skill
+.taste-skill/
+
+# Vendored third-party skill with no redistribution license: installed locally only.
+# Remove this rule (and `git add -f`) only if the upstream license allows committing it.
+.agents/skills/design-taste-frontend/
 
 fixture/.obsidian/plugins/personal-finance-dashboard/main.js
 fixture/.obsidian/plugins/personal-finance-dashboard/manifest.json

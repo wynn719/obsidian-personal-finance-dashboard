@@ -499,6 +499,16 @@ npm run build
 
 > 💡 `npm run setup-fixture` 会把 fixture vault 里的三个插件文件（`main.js` / `manifest.json` / `styles.css`）以**文件级软链**指向仓库根的构建产物，所以日常只开 `npm run dev` 就够，改完在 Obsidian 里 Cmd+R 生效。不要软链整个插件目录 —— 那两次把链接指到了 `dist/`，读到的是旧包。
 
+### AI 辅助开发
+
+面向 AI 编码助手的说明集中在一处：[`AGENTS.md`](AGENTS.md)（构建 / 测试命令、分层规则、约定、踩过的坑），
+细节架构见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。`CODEBUDDY.md` 是 `AGENTS.md` 的软链，
+`.github/copilot-instructions.md` 指向它，因此各家工具读到的是同一份内容；DeepSeek Harness 直接读 `AGENTS.md`。
+
+可复用的操作流程放在 [`.agents/skills/`](.agents/skills)（[Agent Skills](https://agentskills.io) 格式），
+DeepSeek Harness 原生发现该目录。其他工具的目录（`.codebuddy/skills`、`.workbuddy/skills`、`.github/skills`）
+都是它的软链，技能只在这一处新增或修改。
+
 ### 常用命令
 
 | 命令 | 说明 |

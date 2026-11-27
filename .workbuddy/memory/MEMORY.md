@@ -1,6 +1,6 @@
 # 项目长期记忆
 
-Obsidian 个人财务仪表盘插件。架构基础见 `CODEBUDDY.md`，此处只记**决策、坑、操作口径**。
+Obsidian 个人财务仪表盘插件。架构基础见 `AGENTS.md`（细节 `docs/ARCHITECTURE.md`），此处只记**决策、坑、操作口径**。
 
 ## 技术栈
 - Preact 10（preact/compat 别名；类型仍用 @types/react）。settings.ts 仍是原生 Setting

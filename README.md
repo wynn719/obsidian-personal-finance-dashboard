@@ -496,6 +496,19 @@ The `fixture/` directory is a ready-to-use Obsidian vault with sample financial 
 
 > 💡 `npm run setup-fixture` points the fixture vault's three plugin files (`main.js` / `manifest.json` / `styles.css`) at the **repo-root build output** with file-level symlinks, so `npm run dev` alone is enough for watch-driven iteration — reload the plugin in Obsidian (Cmd/Ctrl+R) to pick up a rebuild. Never symlink the whole plugin folder: that has twice ended up pointing at `dist/` and silently loading a stale bundle.
 
+### AI-assisted development
+
+Agent guidance lives in exactly one file: [`AGENTS.md`](AGENTS.md) — build/test commands, the layer
+rules, conventions and the pitfalls that have cost real time. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+holds the deep dive. `CODEBUDDY.md` is a symlink to `AGENTS.md` and
+`.github/copilot-instructions.md` points at it, so every agent tool reads the same text; DeepSeek
+Harness reads `AGENTS.md` directly.
+
+Reusable procedures live in [`.agents/skills/`](.agents/skills) in the
+[Agent Skills](https://agentskills.io) format, which DeepSeek Harness discovers natively. The other
+tools' folders (`.codebuddy/skills`, `.workbuddy/skills`, `.github/skills`) are symlinks to it, so a
+skill is added or edited in one place only.
+
 ### Build Commands
 
 | Command | Description |

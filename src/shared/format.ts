@@ -64,6 +64,45 @@ export function formatChange(amount: number): string {
   return `${sign}${formatCurrency(amount)}`;
 }
 
+/**
+ * Format a market turnover stored in 亿元 / 亿港元.
+ *
+ * Chinese keeps the market-native unit (万亿 / 亿); English switches to the
+ * compact T/B form. Values are deliberately stored in 亿 (see
+ * `MarketTurnoverSnapshot`) so `Misc.md` stays readable.
+ */
+export function formatTurnoverYi(
+  yi: number,
+  currency: "CNY" | "HKD" = "CNY",
+): string {
+  if (!Number.isFinite(yi)) return "—";
+  if (yi === 0) return "0";
+
+  const locale = getLocale();
+  const sign = yi < 0 ? "-" : "";
+  const abs = Math.abs(yi);
+
+  if (locale === "zh") {
+    const value =
+      abs >= 10000
+        ? `${trimTrailingZeros((abs / 10000).toFixed(2))}万亿`
+        : `${trimTrailingZeros(abs.toFixed(1))}亿`;
+    return `${sign}${value}${currency === "HKD" ? "港元" : ""}`;
+  }
+
+  const base = abs * 1e8;
+  const symbol = currency === "HKD" ? "HK$" : "¥";
+  const value =
+    base >= 1e12
+      ? `${trimTrailingZeros((base / 1e12).toFixed(2))}T`
+      : `${trimTrailingZeros((base / 1e9).toFixed(1))}B`;
+  return `${sign}${symbol}${value}`;
+}
+
+function trimTrailingZeros(value: string): string {
+  return value.replace(/\.?0+$/, "");
+}
+
 /** Format an ISO timestamp as local "HH:mm" (empty string when invalid) */
 export function formatClockTime(iso?: string): string {
   if (!iso) return "";

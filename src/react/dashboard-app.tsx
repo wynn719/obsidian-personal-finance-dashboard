@@ -26,6 +26,7 @@ import {
   TotalAssetsCard,
 } from "./components/metric-cards";
 import { IndexSignalSection } from "./components/index-signal";
+import { MarketTurnoverSection } from "./components/market-turnover";
 import { DividendYieldSection } from "./components/dividend-yield";
 import { EtfPremiumSection } from "./components/etf-premium";
 import { HoldingTrackerSection } from "./components/holding-tracker";
@@ -596,6 +597,10 @@ function FinanceAppContent({
             ) : (
               marketSignals
             )}
+            <MarketTurnoverSection
+              store={store}
+              active={tab === "workbench"}
+            />
             <AccumulationCard
               store={accumulationStore}
               maskNumbers={maskNumbers}

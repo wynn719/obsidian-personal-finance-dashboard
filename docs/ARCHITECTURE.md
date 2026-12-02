@@ -64,8 +64,9 @@ Holds `dataByYear: Map<"2025", FinanceData>` plus the `Misc.md` model (`MiscData
   because the visible period may be a different year.
 - **Observer**: `listeners[]` + `notifyChange()`; the dashboard subscribes and re-renders.
 - **`Misc.md`** (`misc-markdown.ts`) holds non-yearly data: stock holdings, recurring rules, and the
-  market-signal caches (index signal, dividend yields, ETF premiums). Sections are dispatched by `#`
-  headings; `parseTableRowKeepEmpty` keeps empty columns so table shapes stay stable.
+  market caches (index signal, dividend yields, ETF premiums, market turnover + weekly history).
+  Sections are dispatched by `#` headings; `parseTableRowKeepEmpty` keeps empty columns so table
+  shapes stay stable.
 
 ### `AccumulationStore` — `src/accumulation/store.ts`
 
@@ -102,7 +103,7 @@ field validation, record construction and orchestration:
 | `month.ts` | `deleteMonth()` — a snapshot and its cash flows are two independent read-modify-writes in the same year file, so it attempts both, never lets the first failure skip the second, and reports `modal.common.deletePartial` |
 | `result.ts` | `CommandResult` + `ok()` / `fail()`; failures carry a `TranslationKey`, never a `Notice` |
 | `validation.ts` | `hasText` / `hasDate` / `hasMonth` / `parsePositiveAmount` |
-| `refresh-market-data.ts` | the one impure use-case: orchestrates the four network services and writes results through `DataStore` |
+| `refresh-market-data.ts` | the one impure use-case: orchestrates the five network services and writes results through `DataStore` |
 
 Use-cases depend on narrow ports (`CashFlowPort`, `HoldingPort`, `CheckinPort`, …) that the stores
 satisfy structurally, so tests pass plain fakes. `src/react/command-feedback.ts` is the **only**
@@ -147,10 +148,11 @@ exposes `openForm(spec)` for command-palette entries (with a pending-spec queue 
 
 1. **Home** — latest snapshot total + MoM, allocation vs target, asset distribution doughnut, live
    holdings treemap. Always the latest snapshot, independent of the Allocation period.
-2. **Workbench** — check-in heatmap, MA250 strategy signal, ETF premium monitor, position tracker card,
-   holdings tracker, high-dividend TTM. DOM order is display order; reorder there. On mobile the
-   MA250 and ETF cards are wrapped in `.finance-market-pair` (two equal-height columns); on
-   compact / full they remain two independent masonry cards. Inside the pair the ETF card switches
+2. **Workbench** — check-in heatmap, MA250 strategy signal, ETF premium monitor, A-share/HSTECH
+   turnover monitor, position tracker card, holdings tracker, high-dividend TTM. DOM order is display
+   order; reorder there. On mobile the MA250 and ETF cards are wrapped in `.finance-market-pair`
+   (two equal-height columns) and the turnover card follows as a full-width compact card; on
+   compact / full all three are independent masonry cards. Inside the pair the ETF card switches
    to a compact low-premium list (scrolls after three rows) and hides the low/all filter; the full
    table and toggle remain outside the pair.
 3. **Allocation (assets)** — page-level period selector (month / quarter / YTD / last 6 months /
@@ -160,7 +162,10 @@ exposes `openForm(spec)` for command-palette entries (with a pending-spec queue 
 
 **Mounting strategy differs on purpose**: the workbench panel stays mounted and is hidden with CSS so
 card state (filters, expansion) survives a tab switch; the assets panel is conditionally rendered
-because Chart.js initialises at width 0 inside `display:none` and may not recover.
+because Chart.js initialises at width 0 inside `display:none` and may not recover. The turnover
+chart follows the same rule from the other side: the card stays mounted, but its chart is
+conditionally rendered only while the Workbench tab is visible (`active`) and the layout is not
+mobile, so Chart.js never starts at zero width.
 
 **Navigation** is container-driven (`LayoutProvider` measures the container, not the viewport):
 mobile `<768` uses a sticky full-bleed 56 px top tab bar (32 px icon disc + 12 px label, solid accent
@@ -250,23 +255,27 @@ states (`pending/triggered/partial/completed` from trades + prices; only `skippe
 
 ## Market data
 
-Four independent sources, all fetched through `services/` and cached into `Misc.md`:
+Five independent sources, all fetched through `services/` and cached into `Misc.md`:
 
 | Service | Source / notes |
 | --- | --- |
 | `quote-service.ts` | Live quotes + FX (`qt.gtimg.cn`); also used by holdings valuation |
 | `index-signal-service.ts` | CSI Dividend Low-Volatility 100 (930955) MA250: official T+1 daily bars + intraday price from East Money `push2` (fallback Xueqiu), cached 10 min; real-time price is only spliced when its trade date is later than the last bar; MA250/deviation computed client-side; zones buy <0, hold 0–3, sell 3–6, overheat >6 |
+| `market-turnover-service.ts` | SSE+SZSE combined turnover + HSTECH turnover. Current: Tencent quote field `[37]` (万元) from `sh000001` + `sz399001` + `hkHSTECH`. History: Tencent `day/query` returns the last 5 sessions of cumulative minute amount (元); last bar matches the quote. Same-clock-time delta while the session is open, full-day after close; current-week bars for the desktop / compact chart. History failure degrades to current values only |
 | `etf-premium-service.ts` | QDII ETF premiums (`qt.gtimg.cn`): fields `[44]` scale (100M), `[77]` premium %, `[78]` IOPV |
-| `dividend-yield-service.ts` | TTM dividend yield: East Money `RPT_SHAREBONUS_DET` + live quote |
+| `dividend-yield-service.ts` | TTM dividend yield: East Money `RPT_SHAREBONUS_DET` + live quote; `priceAtYield` derives the 5%-yield price shown in the table (not persisted) |
 
 `net/http.ts` owns the two awkward parts shared by these services: GBK decoding from raw
 `ArrayBuffer` (Obsidian's `requestUrl` assumes UTF-8 and mangles Chinese names) and a small retry
 policy.
 
-`use-cases/refresh-market-data.ts` is the single entry point for all four refreshes: auto-run on view
-mount (5-minute `AUTO_REFRESH_MIN_INTERVAL` de-duplication) and card refresh buttons. Steps run
-**serially** because each writes `Misc.md`; a single failure is logged, not fatal; `forceHistory` is
-only used by manual refresh. Do not call the services directly from components.
+`use-cases/refresh-market-data.ts` is the single entry point for all five refreshes: auto-run on view
+mount (5-minute `AUTO_REFRESH_MIN_INTERVAL` de-duplication) and card refresh buttons. The turnover
+step is the exception: the module-level `turnoverAttempted` flag makes the **auto step** run at most
+once per plugin session; a manual refresh always runs (and sets the flag, so a later auto step does
+not duplicate it). Steps run **serially** because each writes `Misc.md`; a single failure is logged,
+not fatal; `forceHistory` is only used by manual refresh. Do not call the services directly from
+components.
 
 ## i18n, shared helpers, settings
 

@@ -1,8 +1,8 @@
 import { Chart, registerables, type ChartConfiguration } from "chart.js";
 import { useEffect, useMemo, useRef } from "react";
-import { formatCurrencyCompact } from "../../shared/format";
+import { formatCurrencyCompact, formatTurnoverYi } from "../../shared/format";
 import { t } from "../../i18n";
-import type { AssetSnapshot } from "../../domain/models";
+import type { AssetSnapshot, MarketTurnoverDay } from "../../domain/models";
 import type { MonthlyCashFlowRow, MonthlyTotalAssetsRow } from "../../domain/calculator";
 
 Chart.register(...registerables);
@@ -328,6 +328,86 @@ export function TotalAssetsChart({ data, maskNumbers }: TotalAssetsChartProps) {
   }, [data, maskNumbers]);
 
   if (data.every((d) => d.totalAssets === 0)) return <EmptyState />;
+  return <ChartCanvas config={config} />;
+}
+
+// ============================================================
+// Bar — 本周两市成交额
+// ============================================================
+
+export function MarketTurnoverChart({
+  data,
+}: {
+  data: MarketTurnoverDay[];
+}) {
+  const config = useMemo<ChartConfiguration>(() => {
+    const muted = getThemeColor("--text-muted", "#858b94");
+    return {
+      type: "bar",
+      data: {
+        labels: data.map((d) => d.date.slice(5)),
+        datasets: [
+          {
+            label: t("marketTurnover.label.aShare"),
+            data: data.map((d) => d.aShareYi),
+            // 最新一根（今天 / 最近交易日）加深，历史柱保持低饱和
+            backgroundColor: data.map((_, index) =>
+              index === data.length - 1
+                ? "rgba(110, 168, 239, 0.92)"
+                : "rgba(96, 165, 250, 0.45)",
+            ),
+            hoverBackgroundColor: "rgba(110, 168, 239, 0.85)",
+            borderRadius: 4,
+            borderSkipped: false,
+            maxBarThickness: 36,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: "rgba(15, 23, 42, 0.9)",
+            titleColor: "#f8fafc",
+            bodyColor: "#e2e8f0",
+            borderColor: "rgba(255, 255, 255, 0.1)",
+            borderWidth: 1,
+            cornerRadius: 8,
+            padding: 10,
+            callbacks: {
+              title: (items) => {
+                const index = items[0]?.dataIndex;
+                return index === undefined ? "" : (data[index]?.date ?? "");
+              },
+              label: (ctx) =>
+                ` ${t("marketTurnover.label.aShare")}: ${formatTurnoverYi(
+                  (ctx.parsed as { y?: number }).y ?? 0,
+                )}`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: muted, font: { size: 10 } },
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: "rgba(148, 163, 184, 0.1)" },
+            ticks: {
+              color: muted,
+              font: { size: 10 },
+              callback: (value) => formatTurnoverYi(Number(value)),
+            },
+          },
+        },
+      },
+    };
+  }, [data]);
+
+  if (data.length === 0) return <EmptyState />;
   return <ChartCanvas config={config} />;
 }
 

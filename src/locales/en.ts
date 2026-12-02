@@ -324,11 +324,13 @@ export const en: TranslationStrings = {
   "dividendYield.col.name": "Name / Code",
   "dividendYield.col.ttm": "TTM / share",
   "dividendYield.col.price": "Price",
+  "dividendYield.col.targetPrice": "Price @5%",
   "dividendYield.col.yield": "Yield",
   "dividendYield.pending":
     "The latest annual report ({period}) is not yet implemented; the annual part uses the previous implemented plan.",
   "dividendYield.empty": "No dividend yield data. Click refresh to fetch.",
-  "dividendYield.sortNote": "Sorted by yield · 5% and above highlighted",
+  "dividendYield.sortNote":
+    "Sorted by yield · 5%+ highlighted · 5% price = TTM ÷ 5%",
   "dividendYield.btn.refresh": "Refresh dividend yields",
 
   "etfPremium.title": "US ETF Premium Monitor",
@@ -351,6 +353,29 @@ export const en: TranslationStrings = {
   "market.count": "{count} items",
   "market.refreshFailed": "Refresh failed — check your network and try again",
   "market.partialFailed": "{count} symbol(s) failed to fetch",
+
+  // A-share two-market / Hang Seng TECH turnover monitor
+  "marketTurnover.title": "A-Share Turnover",
+  "marketTurnover.label.aShare": "SSE + SZSE turnover",
+  "marketTurnover.label.hsTech": "Hang Seng TECH turnover",
+  "marketTurnover.compare.sameTime": "vs prior day, same time",
+  "marketTurnover.compare.fullDay": "vs prior day",
+  "marketTurnover.compareHint":
+    "Compares cumulative turnover with the previous trading day at the same clock time; full-day once the session closes.",
+  "marketTurnover.compareUnavailable":
+    "History comparison unavailable. Click refresh to retry.",
+  "marketTurnover.live": "Intraday",
+  "marketTurnover.liveHint":
+    "Intraday snapshot from the last refresh. This card auto-refreshes once per session; click refresh for the latest values.",
+  "marketTurnover.closed": "Closed",
+  "marketTurnover.closedHint":
+    "A-share session closed at the snapshot time; Hang Seng TECH may still be trading.",
+  "marketTurnover.empty": "No turnover data yet. Click refresh to fetch.",
+  "marketTurnover.btn.refresh": "Refresh turnover",
+  "marketTurnover.weekTrend": "This week's turnover",
+  "marketTurnover.weekEmpty": "No trading days yet this week",
+  "marketTurnover.hsTechHint":
+    "Hang Seng TECH cumulative turnover today, in HKD.",
 
   // Accumulation (position tracker)
   "acc.title": "Position Tracker",

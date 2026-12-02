@@ -18,6 +18,7 @@ import type {
   FinanceData,
   HoldingCurrency,
   IndexSignal,
+  MarketTurnoverSnapshot,
   MiscData,
   RecurringExpense,
   StockHolding,
@@ -510,6 +511,18 @@ export class DataStore implements FinanceReader {
 
   async updateEtfPremiums(rows: EtfPremiumRow[]): Promise<void> {
     this.miscData.etfPremiums = rows;
+    await this.saveMisc();
+    this.notifyChange();
+  }
+
+  getMarketTurnover(): MarketTurnoverSnapshot | null {
+    return this.miscData.marketTurnover ?? null;
+  }
+
+  async updateMarketTurnover(
+    snapshot: MarketTurnoverSnapshot,
+  ): Promise<void> {
+    this.miscData.marketTurnover = snapshot;
     await this.saveMisc();
     this.notifyChange();
   }

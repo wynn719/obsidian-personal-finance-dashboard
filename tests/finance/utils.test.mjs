@@ -9,6 +9,7 @@ const {
   formatCurrencyCompact,
   formatPercent,
   formatChange,
+  formatTurnoverYi,
   getCurrentMonth,
   getCurrentDate,
   getCurrentYear,
@@ -99,4 +100,20 @@ test("current date helpers use the documented formats", () => {
   assert.match(getCurrentYear(), /^\d{4}$/);
   assert.equal(getCurrentDate().slice(0, 7), getCurrentMonth());
   assert.equal(getCurrentMonth().slice(0, 4), getCurrentYear());
+});
+
+test("formatTurnoverYi uses 万亿 / 亿 in Chinese", () => {
+  setLocale("zh");
+  assert.equal(formatTurnoverYi(18182.75), "1.82万亿");
+  assert.equal(formatTurnoverYi(8354.37), "8354.4亿");
+  assert.equal(formatTurnoverYi(447.39, "HKD"), "447.4亿港元");
+  assert.equal(formatTurnoverYi(0), "0");
+  assert.equal(formatTurnoverYi(NaN), "—");
+});
+
+test("formatTurnoverYi uses T / B in English", () => {
+  setLocale("en");
+  assert.equal(formatTurnoverYi(18182.75), "¥1.82T");
+  assert.equal(formatTurnoverYi(8354.37), "¥835.4B");
+  assert.equal(formatTurnoverYi(447.39, "HKD"), "HK$44.7B");
 });

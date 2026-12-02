@@ -11,6 +11,8 @@ import type {
   HoldingCurrency,
   IndexSignal,
   IndexSignalZone,
+  MarketTurnoverDay,
+  MarketTurnoverSnapshot,
   MiscData,
   RecurringExpense,
   RecurringFrequency,
@@ -47,6 +49,12 @@ import { roundAmount } from "../shared/money";
 //
 //   # ETF Premiums
 //   | Code | Name | Price | Premium% | Fee% | Scale | UpdatedAt |
+//
+//   # Market Turnover
+//   | TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |
+//
+//   # Market Turnover Week
+//   | Date | AShare(100M) |
 //
 // ============================================================
 
@@ -342,9 +350,73 @@ function parseEtfPremiumRows(lines: string[]): EtfPremiumRow[] {
   return rows;
 }
 
+/** Parse the single-row `# Market Turnover` section */
+function parseMarketTurnoverRow(
+  lines: string[],
+): MarketTurnoverSnapshot | null {
+  const rows = extractTableRows(lines);
+  if (rows.length === 0) return null;
+
+  // TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live
+  const cells = rows[0];
+  if (cells.length < 8) return null;
+
+  const tradeDate = cells[0].trim();
+  const aShareYi = roundAmount(parseFloat(cells[1]));
+  if (!isValidDateString(tradeDate) || !(aShareYi > 0)) return null;
+
+  const prevAShareYi = parseFloat(cells[2]);
+  const change = parseFloat(cells[3].replace("%", ""));
+  const basis =
+    cells[4].trim() === "same-time" ? "same-time" : ("full-day" as const);
+  const hsTechYi = parseFloat(cells[5]);
+  const live = cells[7].trim() === "1" || cells[7].trim() === "true";
+
+  return {
+    tradeDate,
+    aShareYi,
+    ...(Number.isFinite(prevAShareYi) && prevAShareYi > 0
+      ? { prevAShareYi: roundAmount(prevAShareYi) }
+      : {}),
+    ...(Number.isFinite(change)
+      ? { aShareChangePct: roundAmount(change) }
+      : {}),
+    compareBasis: basis,
+    ...(Number.isFinite(hsTechYi) && hsTechYi > 0
+      ? { hsTechYi: roundAmount(hsTechYi) }
+      : {}),
+    // Attached by MiscMarkdownParser once both sections are read.
+    week: [],
+    updatedAt: cells[6]?.trim() || "",
+    live,
+  };
+}
+
+/** Parse the `# Market Turnover Week` section (one row per trading day) */
+function parseMarketTurnoverWeekRows(lines: string[]): MarketTurnoverDay[] {
+  const days: MarketTurnoverDay[] = [];
+  const seen = new Set<string>();
+
+  // Date | AShare(100M)
+  for (const cells of extractTableRows(lines)) {
+    if (cells.length < 2) continue;
+    const date = cells[0].trim();
+    const aShareYi = roundAmount(parseFloat(cells[1]));
+    if (!isValidDateString(date) || !(aShareYi > 0) || seen.has(date)) {
+      continue;
+    }
+    seen.add(date);
+    days.push({ date, aShareYi });
+  }
+
+  return days.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export class MiscMarkdownParser {
   static parse(markdown: string): MiscData {
     const data: MiscData = { stockHoldings: [] };
+    let marketTurnover: MarketTurnoverSnapshot | null = null;
+    let turnoverWeek: MarketTurnoverDay[] = [];
 
     for (const section of splitMiscSections(markdown)) {
       const title = section.title;
@@ -367,7 +439,23 @@ export class MiscMarkdownParser {
         data.dividendYields = parseDividendYieldRows(section.lines);
       } else if (title.includes("ETF Premium") || title.includes("ETF溢价")) {
         data.etfPremiums = parseEtfPremiumRows(section.lines);
+      } else if (
+        // Check the week section first: its title contains "Market Turnover".
+        title.includes("Market Turnover Week") ||
+        title.includes("两市成交周")
+      ) {
+        turnoverWeek = parseMarketTurnoverWeekRows(section.lines);
+      } else if (
+        title.includes("Market Turnover") ||
+        title.includes("两市成交")
+      ) {
+        marketTurnover = parseMarketTurnoverRow(section.lines);
       }
+    }
+
+    if (marketTurnover) {
+      marketTurnover.week = turnoverWeek;
+      data.marketTurnover = marketTurnover;
     }
 
     return data;
@@ -489,6 +577,39 @@ export class MiscMarkdownSerializer {
         );
       }
       parts.push("");
+    }
+
+    // ---- A-share / Hang Seng TECH turnover cache ----
+    if (data.marketTurnover) {
+      const s = data.marketTurnover;
+      parts.push("# Market Turnover\n");
+      parts.push(
+        "| TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |",
+      );
+      parts.push(
+        "|-----------|--------------|------------------|---------|-------|------------------|-----------|------|",
+      );
+      parts.push(
+        `| ${s.tradeDate} | ${s.aShareYi} | ${s.prevAShareYi ?? ""} | ${
+          s.aShareChangePct ?? ""
+        } | ${s.compareBasis} | ${s.hsTechYi ?? ""} | ${s.updatedAt} | ${
+          s.live ? 1 : 0
+        } |`,
+      );
+      parts.push("");
+
+      if (s.week && s.week.length > 0) {
+        parts.push("# Market Turnover Week\n");
+        parts.push("| Date | AShare(100M) |");
+        parts.push("|------|--------------|");
+        const sorted = [...s.week].sort((a, b) =>
+          a.date.localeCompare(b.date),
+        );
+        for (const day of sorted) {
+          parts.push(`| ${day.date} | ${day.aShareYi} |`);
+        }
+        parts.push("");
+      }
     }
 
     return parts.join("\n");

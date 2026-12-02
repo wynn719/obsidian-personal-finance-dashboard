@@ -306,6 +306,7 @@ export interface TranslationStrings {
   "dividendYield.col.name": string;
   "dividendYield.col.ttm": string;
   "dividendYield.col.price": string;
+  "dividendYield.col.targetPrice": string;
   "dividendYield.col.yield": string;
   "dividendYield.pending": string;
   "dividendYield.sortNote": string;
@@ -331,6 +332,24 @@ export interface TranslationStrings {
   "market.count": string;
   "market.refreshFailed": string;
   "market.partialFailed": string;
+
+  // A-share two-market / Hang Seng TECH turnover monitor
+  "marketTurnover.title": string;
+  "marketTurnover.label.aShare": string;
+  "marketTurnover.label.hsTech": string;
+  "marketTurnover.compare.sameTime": string;
+  "marketTurnover.compare.fullDay": string;
+  "marketTurnover.compareHint": string;
+  "marketTurnover.compareUnavailable": string;
+  "marketTurnover.live": string;
+  "marketTurnover.liveHint": string;
+  "marketTurnover.closed": string;
+  "marketTurnover.closedHint": string;
+  "marketTurnover.empty": string;
+  "marketTurnover.btn.refresh": string;
+  "marketTurnover.weekTrend": string;
+  "marketTurnover.weekEmpty": string;
+  "marketTurnover.hsTechHint": string;
 
   // Accumulation (position tracker)
   "acc.title": string;

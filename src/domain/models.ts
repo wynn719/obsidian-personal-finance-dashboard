@@ -198,6 +198,45 @@ export interface EtfPremiumRow {
   updatedAt: string;
 }
 
+/** How the previous-session turnover comparison was measured */
+export type TurnoverCompareBasis = "same-time" | "full-day";
+
+/** One trading day in the current week's turnover history */
+export interface MarketTurnoverDay {
+  /** Trading day, "YYYY-MM-DD" */
+  date: string;
+  /** Combined Shanghai + Shenzhen turnover, in 100M CNY (亿元) */
+  aShareYi: number;
+}
+
+/**
+ * Cached A-share two-market / Hang Seng TECH turnover snapshot.
+ *
+ * Amounts are stored in 亿元 / 亿港元 (not base units): the values are large
+ * and only ever displayed or compared as percentages, so the smaller unit
+ * keeps `Misc.md` hand-editable.
+ */
+export interface MarketTurnoverSnapshot {
+  /** Latest A-share trading day represented, "YYYY-MM-DD" */
+  tradeDate: string;
+  /** Combined Shanghai + Shenzhen cumulative turnover, 亿元 */
+  aShareYi: number;
+  /** Previous session's turnover at the same cutoff (or full day), 亿元 */
+  prevAShareYi?: number;
+  /** Signed percent change vs `prevAShareYi` */
+  aShareChangePct?: number;
+  /** Whether the delta compares the same clock time or the full session */
+  compareBasis: TurnoverCompareBasis;
+  /** Hang Seng TECH cumulative turnover, 亿港元 */
+  hsTechYi?: number;
+  /** Current week's daily A-share totals, Monday..tradeDate */
+  week: MarketTurnoverDay[];
+  /** ISO timestamp of the last successful refresh */
+  updatedAt: string;
+  /** True when the A-share session was open at refresh time */
+  live: boolean;
+}
+
 /** Container for the standalone Misc data file (extensible: one `#` section per data type) */
 export interface MiscData {
   stockHoldings: StockHolding[];
@@ -209,6 +248,8 @@ export interface MiscData {
   dividendYields?: DividendYieldRow[];
   /** Cached ETF premium monitor rows */
   etfPremiums?: EtfPremiumRow[];
+  /** Cached A-share two-market / Hang Seng TECH turnover snapshot */
+  marketTurnover?: MarketTurnoverSnapshot;
 }
 
 export const EMPTY_MISC_DATA: MiscData = {

@@ -4255,3 +4255,159 @@
 [data-layout="mobile"] .finance-market-pair .finance-etf-section .finance-empty {
   padding: 8px 0;
 }
+
+/* ════════════════════════════════════════════════════════════
+   21. 两市成交额 / 恒生科技成交额卡
+
+   全端：A 股两市成交额 + 较上日同期 + 恒生科技成交额。
+   桌面 / compact：额外挂本周每日成交额柱状图；mobile 不渲染图表。
+   ════════════════════════════════════════════════════════════ */
+.finance-turnover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.finance-turnover-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--fd-space-5);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.finance-turnover-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.finance-turnover-k {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.finance-turnover-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.finance-turnover-v {
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finance-turnover-delta {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finance-turnover-delta.is-up {
+  color: var(--fd-up);
+}
+
+.finance-turnover-delta.is-down {
+  color: var(--fd-down);
+}
+
+.finance-turnover-compare {
+  font-size: var(--fd-meta-font);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.finance-turnover-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-left: var(--fd-space-5);
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.finance-turnover-v2 {
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finance-turnover-chart-box {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.finance-turnover-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: var(--fd-meta-font);
+  color: var(--text-muted);
+}
+
+.finance-turnover-chart {
+  position: relative;
+  height: 160px;
+  min-width: 0;
+}
+
+.finance-turnover-chart canvas {
+  max-height: 160px;
+}
+
+.finance-turnover-week-empty {
+  padding: 18px 0;
+}
+
+/* mobile：压成「大数值 + 增减幅 + 恒科」三块，去掉图表和时间戳 */
+[data-layout="mobile"] .finance-turnover-body {
+  gap: 8px;
+}
+
+[data-layout="mobile"] .finance-turnover-hero {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+[data-layout="mobile"] .finance-turnover-main {
+  gap: 1px;
+}
+
+[data-layout="mobile"] .finance-turnover-v {
+  font-size: 24px;
+}
+
+[data-layout="mobile"] .finance-turnover-compare {
+  font-size: 9px;
+}
+
+[data-layout="mobile"] .finance-turnover-secondary {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 6px;
+  padding-left: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-left: none;
+}
+
+[data-layout="mobile"] .finance-turnover-v2 {
+  font-size: 15px;
+}

@@ -281,3 +281,126 @@ test("skips broken recurring rows and leaves old files without the section empty
 
   assert.equal(MiscMarkdownParser.parse(LEGACY_MISC).recurringExpenses, undefined);
 });
+
+test("round-trips the market turnover snapshot and weekly history", () => {
+  const data = {
+    stockHoldings: [],
+    marketTurnover: {
+      tradeDate: "2026-12-02",
+      aShareYi: 18182.76,
+      prevAShareYi: 17000.25,
+      aShareChangePct: 6.96,
+      compareBasis: "same-time",
+      hsTechYi: 447.39,
+      week: [
+        { date: "2026-12-01", aShareYi: 17000.25 },
+        { date: "2026-12-02", aShareYi: 18182.76 },
+      ],
+      updatedAt: "2026-12-02T07:00:00.000Z",
+      live: true,
+    },
+  };
+
+  const markdown = MiscMarkdownSerializer.serialize(data);
+  assert.match(markdown, /# Market Turnover\n/);
+  assert.match(markdown, /# Market Turnover Week\n/);
+
+  const parsed = MiscMarkdownParser.parse(markdown);
+  assert.deepEqual(parsed.marketTurnover, data.marketTurnover);
+});
+
+test("parses Chinese market-turnover section titles", () => {
+  const markdown = [
+    "# 两市成交",
+    "",
+    "| TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |",
+    "|-----------|--------------|------------------|---------|-------|------------------|-----------|------|",
+    "| 2026-12-02 | 18182.76 | 17000.25 | 6.96 | same-time | 447.39 | 2026-12-02T07:00:00.000Z | 1 |",
+    "",
+    "# 两市成交周",
+    "",
+    "| Date | AShare(100M) |",
+    "|------|--------------|",
+    "| 2026-12-01 | 17000.25 |",
+    "| 2026-12-02 | 18182.76 |",
+    "",
+  ].join("\n");
+
+  const parsed = MiscMarkdownParser.parse(markdown);
+  assert.equal(parsed.marketTurnover.tradeDate, "2026-12-02");
+  assert.equal(parsed.marketTurnover.live, true);
+  assert.equal(parsed.marketTurnover.week.length, 2);
+});
+
+test("accepts empty optional turnover columns", () => {
+  const markdown = [
+    "# Market Turnover",
+    "",
+    "| TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |",
+    "|-----------|--------------|------------------|---------|-------|------------------|-----------|------|",
+    "| 2026-12-02 | 100 |  |  | full-day |  | 2026-12-02T07:00:00.000Z | 0 |",
+    "",
+  ].join("\n");
+
+  const parsed = MiscMarkdownParser.parse(markdown).marketTurnover;
+  assert.equal(parsed.aShareYi, 100);
+  assert.equal(parsed.prevAShareYi, undefined);
+  assert.equal(parsed.aShareChangePct, undefined);
+  assert.equal(parsed.hsTechYi, undefined);
+  assert.equal(parsed.live, false);
+  assert.deepEqual(parsed.week, []);
+});
+
+test("drops a malformed turnover row and bad weekly rows", () => {
+  const broken = [
+    "# Market Turnover",
+    "",
+    "| TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |",
+    "|-----------|--------------|------------------|---------|-------|------------------|-----------|------|",
+    "| 2026-13-40 | 100 |  |  | full-day |  |  | 0 |",
+    "",
+    "# Market Turnover Week",
+    "",
+    "| Date | AShare(100M) |",
+    "|------|--------------|",
+    "| 2026-12-01 | 17000.25 |",
+    "| 2026-12-01 | 18000 |",
+    "| not-a-date | 1 |",
+    "| 2026-12-02 | -1 |",
+    "",
+  ].join("\n");
+
+  assert.equal(MiscMarkdownParser.parse(broken).marketTurnover, undefined);
+  assert.equal(
+    MiscMarkdownParser.parse(LEGACY_MISC).marketTurnover,
+    undefined,
+  );
+});
+
+test("keeps the main turnover row when weekly rows are partly broken", () => {
+  const markdown = [
+    "# Market Turnover",
+    "",
+    "| TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |",
+    "|-----------|--------------|------------------|---------|-------|------------------|-----------|------|",
+    "| 2026-12-02 | 18182.76 | 18995.65 | -4.28 | full-day | 502.91 | 2026-12-02T08:14:46.846Z | 0 |",
+    "",
+    "# Market Turnover Week",
+    "",
+    "| Date | AShare(100M) |",
+    "|------|--------------|",
+    "| 2026-12-02 | 18182.76 |",
+    "| 2026-12-01 | 18995.65 |",
+    "| 2026-12-01 | 19000 |",
+    "| bad-date | 1 |",
+    "| 2026-12-03 | -1 |",
+    "",
+  ].join("\n");
+
+  const parsed = MiscMarkdownParser.parse(markdown).marketTurnover;
+  assert.equal(parsed.tradeDate, "2026-12-02");
+  assert.deepEqual(parsed.week, [
+    { date: "2026-12-01", aShareYi: 18995.65 },
+    { date: "2026-12-02", aShareYi: 18182.76 },
+  ]);
+});

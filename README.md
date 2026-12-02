@@ -20,10 +20,11 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
 - 🏦 **Dividend Tracking** — Log dividend income by stock, with autocomplete and yearly summaries
 - 🗂️ **Stock Holdings Treemap** — Home-tab module with a treemap + details table for stock holdings; just enter a stock code (A-share / HK / US) + share count — names auto-fetch, one-click quote refresh computes market value (multi-currency, valued in CNY) and writes it back to the standalone `Misc.md` file
 - 🔎 **Holdings Tracker** — Workbench module grouping holdings into A-share / HK / US tables, with live price and diluted cost; diluted cost is entered in the holding form (optional, native currency, may be negative) and live quotes reuse the existing refresh path
-- 🧭 **Market Signal Modules** — Three independent, manually-refreshed modules (results cached to `Misc.md`):
+- 🧭 **Market Signal Modules** — Four independent modules (results cached to `Misc.md`), each with its own refresh:
   - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
-  - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price
+  - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price, plus the price that would yield 5%
   - **US ETF premium monitor** — 16 Nasdaq / S&P 500 QDII ETFs: live premium vs latest NAV, fee & scale, rows ≤ 3% highlighted (filterable)
+  - **A-share turnover monitor** — combined Shanghai + Shenzhen turnover, signed change vs the previous session at the same clock time, and Hang Seng TECH turnover in HKD; compact on mobile, with this week's daily turnover chart on desktop; auto-fetches once per plugin session, then only on 🔄
 - 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the last 3 months; one tap for shortcuts; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
 - 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and track real fills against the plan:
   - Two trigger modes per stage: drawdown vs the locked reference buy price, or an explicit target price
@@ -82,7 +83,7 @@ On mobile (<768) the Home and Allocation headers no longer crowd a row of action
 | Tab | Contents |
 |-----|----------|
 | **Home** | Current total assets, allocation vs target, asset-distribution doughnut, stock holdings treemap + quote refresh (no period filtering) |
-| **Workbench** | Check-in heatmap at the top, followed by the MA250 strategy signal + ETF premium monitor (two-column pair on mobile), the position tracker card, holdings tracker and high-dividend TTM |
+| **Workbench** | Check-in heatmap at the top, followed by the MA250 strategy signal + ETF premium monitor (two-column pair on mobile), the A-share turnover monitor (full-width compact card on mobile), the position tracker card, holdings tracker and high-dividend TTM |
 | **Allocation** | Period income/expense/surplus/dividend metrics, dividend summary, two charts, monthly overview, cash-flow details, recurring expenses |
 
 Two different mounting strategies on purpose: the workbench panel stays mounted (only hidden) when you enter the position-tracker view, so each signal card keeps its filters and expanded state on the way back; the allocation panel is rebuilt on switch so Chart.js measures a real container instead of a `display:none` one.
@@ -142,13 +143,14 @@ A standalone workbench card that reads the same holdings data and splits it into
 
 ### Market Signal Modules
 
-Three independent modules — the MA250 signal and the ETF premium monitor sit at the top of the workbench (side by side in one row on mobile), the high-dividend TTM follows the tracker card. Each is self-contained with its own refresh button. Nothing polls in the background: data is fetched only when you click 🔄, and the last result is cached in `Misc.md` so it's still visible next time you open the dashboard.
+Four independent modules. The MA250 signal and ETF premium monitor sit at the top of the workbench (side by side in one row on mobile), the turnover monitor follows the pair, and the high-dividend TTM comes after the tracker card. Each is self-contained with its own refresh button. There is no background polling: the three signal modules refresh on dashboard open (deduplicated for 5 minutes) and on 🔄; the turnover monitor auto-fetches exactly once per plugin session, then only on 🔄. The last result of every module is cached in `Misc.md`, so it is still visible next time you open the dashboard.
 
 | Module | What it shows | Data source |
 |--------|---------------|-------------|
 | **MA250 strategy signal** | CSI Dividend Low-Volatility 100 (930955): latest close vs the 250-day average, deviation, and strategy zone (buy < 0 / hold 0–3% / sell sweet spot 3–6% / overheated > 6%); during the session the live quote is appended as today's bar, so the card shows the current level instead of yesterday's close | csindex.com.cn (index-perf, T+1 daily) + East Money push2 / Xueqiu (intraday live) |
-| **High dividend TTM** | 9 A-share tracker stocks: latest implemented annual + interim dividend per share ÷ live price, sorted by yield (the exact definition used by the companion daily automation) | East Money dividend API + Tencent quotes |
+| **High dividend TTM** | 9 A-share tracker stocks: latest implemented annual + interim dividend per share ÷ live price, sorted by yield (the exact definition used by the companion daily automation); also shows its "5% price" = TTM ÷ 5% (derived in the UI, not persisted) | East Money dividend API + Tencent quotes |
 | **US ETF premium monitor** | 16 Nasdaq / S&P 500 QDII ETFs: price, premium vs latest published NAV, combined fee and scale; shows only ≤ 3% rows by default, toggle for all 16; on mobile the pair card shows a low-premium summary (scrolls inside the list) and leaves the filter to desktop / wide layouts | Tencent quotes (qt.gtimg.cn) |
+| **A-share turnover monitor** | Combined Shanghai + Shenzhen cumulative turnover (成交额), signed % vs the previous session at the same clock time (full-day after the close), and Hang Seng TECH turnover in HKD. Mobile keeps the three headline values; desktop / compact adds this week's daily turnover bars. One automatic fetch per plugin session, then only the 🔄 button | Tencent quotes (`qt.gtimg.cn`, field 37) + Tencent minute history (`web.ifzq.gtimg.cn`, last 5 sessions) |
 
 > 💡 The ETF premium is computed by the quote API as price ÷ latest published NAV − 1 — the same definition as the low-premium scanner. Negative values mean a discount.
 
@@ -294,7 +296,7 @@ Non-yearly data lives in a standalone file (default `Finance/Misc.md`). Each `#`
 - Rules are **virtual entries**: nothing is written to the yearly `YYYY.md` cash-flow table. Charges are expanded inside the selected statistics period and merged into the expense total, monthly overview and monthly cash-flow chart — do not log the same charge by hand once a rule exists
 - Editing a rule's amount also changes past periods; deleting a rule removes its whole history (use an end date if you only want to stop it)
 
-**Market signal caches** — written by the three signal modules on each manual refresh (also safe to edit by hand):
+**Market caches** — written by the four market modules on refresh (also safe to edit by hand):
 
 ```markdown
 # Index Signal
@@ -314,11 +316,27 @@ Non-yearly data lives in a standalone file (default `Finance/Misc.md`). Each `#`
 | Code | Name | Price | Premium% | Fee% | Scale | UpdatedAt |
 |------|------|-------|----------|------|-------|-----------|
 | 513100 | 纳指ETF国泰 | 2.375 | 15.5 | 0.8 | 230.01 | 2026-10-13T11:03:32.432Z |
+
+# Market Turnover
+
+| TradeDate | AShare(100M) | PrevAShare(100M) | Change% | Basis | HsTech(100M HKD) | UpdatedAt | Live |
+|-----------|--------------|------------------|---------|-------|------------------|-----------|------|
+| 2026-12-02 | 18182.76 | 18995.65 | -4.28 | full-day | 502.91 | 2026-12-02T08:14:46.846Z | 0 |
+
+# Market Turnover Week
+
+| Date | AShare(100M) |
+|------|--------------|
+| 2026-11-30 | 23237.44 |
+| 2026-12-01 | 18995.65 |
+| 2026-12-02 | 18182.76 |
 ```
 
 - `Index Signal` — `Zone` is `buy` / `hold` / `sell` / `overheat`; `Deviation%` is close ÷ MA250 − 1
-- `Dividend Yields` — `DivType` is `semi` (annual + interim) or `annual`; an empty `Pending` cell means the latest annual report is already implemented
+- `Dividend Yields` — `DivType` is `semi` (annual + interim) or `annual`; an empty `Pending` cell means the latest annual report is already implemented; the "5% price" column is derived in the UI (TTM ÷ 5%) and is not written to the file
 - `ETF Premiums` — `Premium%` is vs the latest published NAV (negative = discount); `Scale` is in 100M CNY
+- `Market Turnover` — `AShare` / `PrevAShare` are in 100M CNY (亿元), `HsTech` is in 100M HKD (亿港元); `Basis` is `same-time` (intraday comparison at the same clock time) or `full-day`; `Live` is `1` when the A-share session was open at the last refresh
+- `Market Turnover Week` — Mon..latest session daily totals captured at refresh time; a stale file keeps its original dates (and the card shows the date range) until the next refresh, so check it against `TradeDate` before reading it as this week
 
 #### Check-in Heatmap (`Checkins.md`)
 
@@ -428,6 +446,7 @@ src/
 ├── services/                   # Remote market data (network at the edge)
 │   ├── quote-service.ts        # Live quotes + FX rates (qt.gtimg.cn)
 │   ├── index-signal-service.ts # MA250 strategy signal (csindex.com.cn)
+│   ├── market-turnover-service.ts # SSE+SZSE / HSTECH turnover (Tencent quotes + minute history)
 │   ├── etf-premium-service.ts  # Nasdaq/S&P QDII ETF premiums (qt.gtimg.cn)
 │   └── dividend-yield-service.ts # TTM dividend yields (East Money + quotes)
 ├── storage/                    # Vault IO & Markdown formats
@@ -445,7 +464,7 @@ src/
 │   ├── holding.ts              # save / delete holding
 │   ├── snapshot.ts             # save asset snapshot
 │   ├── month.ts                # deleteMonth (both halves, partial-failure aware)
-│   └── refresh-market-data.ts  # fetch all four remote sources, write to Misc.md
+│   └── refresh-market-data.ts  # fetch all five remote sources, write to Misc.md
 ├── shared/                     # Dependency-free helpers (no domain rules)
 │   ├── ids.ts                  # generateId
 │   ├── money.ts                # roundAmount (single rounding boundary)
@@ -494,7 +513,7 @@ src/
 - **Preact UI Layer** — Components are written with React-style JSX and run on Preact (esbuild aliases `react` → `preact/compat`); the view shell stays native Obsidian (`ItemView` + `createRoot`)
 - **Container-Driven Responsive Layout** — A `ResizeObserver` on the view container derives a `full` / `compact` / `mobile` layout and dispatches it via a `data-layout` attribute + context; components consume that instead of guessing from the viewport (fixes the Obsidian split-pane mismatch)
 - **Observer Pattern** — `DataStore`, `AccumulationStore` and `CheckinStore` each notify the UI on any data change for automatic re-rendering
-- **Manual Refresh, Cached to Disk** — Market data modules (quotes, index signal, dividend yields, ETF premiums) fetch only on demand and persist their last result to `Misc.md`, so the view stays current without background polling
+- **Manual Refresh, Cached to Disk** — Market data modules (quotes, index signal, dividend yields, ETF premiums, turnover) persist their last result to `Misc.md`; there is no background polling or timer. Opening the dashboard refreshes them (5-minute dedupe), except the turnover monitor, which auto-fetches once per plugin session; after that each card refreshes on 🔄
 - **No Live Prices in the Tracker** — The position tracker deliberately takes manual prices only. It never places orders, and “price hit the trigger” is never treated as a buy signal
 - **Integer Cents** — All money in the tracker is stored as integer cents, rounded only at the parse/write boundary, so Markdown never accumulates float artefacts
 - **Derived Stage State** — Trades are the single source of truth: stage status is recomputed on read, which is what makes plan edits unable to corrupt history

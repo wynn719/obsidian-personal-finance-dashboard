@@ -314,11 +314,12 @@ export const zh: TranslationStrings = {
   "dividendYield.col.name": "名称 / 代码",
   "dividendYield.col.ttm": "TTM 每股",
   "dividendYield.col.price": "现价",
+  "dividendYield.col.targetPrice": "5% 股价",
   "dividendYield.col.yield": "股息率",
   "dividendYield.pending":
     "最新年报（{period}）尚未实施，年报部分取更早一期已实施方案。",
   "dividendYield.empty": "暂无股息率数据，点击刷新拉取。",
-  "dividendYield.sortNote": "按股息率降序 · 5% 以上标红",
+  "dividendYield.sortNote": "按股息率降序 · 5% 以上标红 · 5% 股价 = TTM ÷ 5%",
   "dividendYield.btn.refresh": "刷新股息率",
 
   "etfPremium.title": "美股 ETF 溢价监控",
@@ -340,6 +341,27 @@ export const zh: TranslationStrings = {
   "market.count": "{count} 只",
   "market.refreshFailed": "刷新失败，请检查网络后重试",
   "market.partialFailed": "{count} 只数据获取失败",
+
+  // 两市成交额 / 恒生科技成交额
+  "marketTurnover.title": "两市成交",
+  "marketTurnover.label.aShare": "两市成交额",
+  "marketTurnover.label.hsTech": "恒生科技成交额",
+  "marketTurnover.compare.sameTime": "较上日同期",
+  "marketTurnover.compare.fullDay": "较上日",
+  "marketTurnover.compareHint":
+    "与上一交易日同一时刻的累计成交额比较；收盘后为全天比较。",
+  "marketTurnover.compareUnavailable": "历史对比暂不可用，点击刷新重试。",
+  "marketTurnover.live": "盘中",
+  "marketTurnover.liveHint":
+    "最近一次刷新时的盘中快照。本卡每次打开插件只自动刷新一次，之后点刷新获取最新值。",
+  "marketTurnover.closed": "收盘",
+  "marketTurnover.closedHint":
+    "快照时 A 股已收盘；恒生科技可能仍在交易。",
+  "marketTurnover.empty": "暂无成交数据，点击刷新拉取。",
+  "marketTurnover.btn.refresh": "刷新两市成交",
+  "marketTurnover.weekTrend": "本周成交额趋势",
+  "marketTurnover.weekEmpty": "本周暂无成交数据",
+  "marketTurnover.hsTechHint": "恒生科技指数当日累计成交额（港元）。",
 
   // Accumulation (position tracker)
   "acc.title": "分批建仓",

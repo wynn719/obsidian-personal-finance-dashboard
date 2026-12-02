@@ -16,6 +16,7 @@ import { roundAmount } from "../shared/money";
  *   - TTM 每股 = 年报每10股派息/10 + 中期每10股派息/10（无中期则为年度口径）
  *   - TTM 股息率 = TTM 每股 ÷ 现价 × 100
  *   - 最新一期年报未实施时输出提醒（pendingAnnual）
+ *   - 页面另以 TTM 每股 ÷ 5% 派生「5% 股价」，仅展示不落盘
  *
  * 股票池与自动化提示词一致，增删只改下方清单。
  */
@@ -139,6 +140,18 @@ export function computeTtmDividend(recs: EmDividendRec[]): TtmComputation {
     ttmPerShare: annualPerShare,
     pendingAnnual,
   };
+}
+
+/**
+ * 纯函数：目标股息率（%）对应的股价 = TTM 每股 ÷ (yieldPct / 100)。
+ * 无有效分红时返回 null，由 UI 显示占位符。
+ */
+export function priceAtYield(
+  ttmPerShare: number,
+  yieldPct: number,
+): number | null {
+  if (!(ttmPerShare > 0) || !(yieldPct > 0)) return null;
+  return roundAmount(ttmPerShare / (yieldPct / 100));
 }
 
 /** 拉取全部分红记录 + 现价，计算 9 只股票的 TTM 股息率 */

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const bundle = await import(process.env.MARKET_BUNDLE);
-const { mapEmRecord, computeTtmDividend } = bundle;
+const { mapEmRecord, computeTtmDividend, priceAtYield } = bundle;
 
 /** A dividend record as the East Money API returns it (post-mapping shape). */
 function rec(overrides = {}) {
@@ -160,4 +160,27 @@ test("no implemented annual record throws", () => {
     () => computeTtmDividend([rec({ progress: "董事会预案" })]),
     /no implemented annual/,
   );
+});
+
+// ------------------------------------------------------ target price @ yield
+
+test("priceAtYield at 5% uses the TTM per-share dividend", () => {
+  // 大秦铁路实时缓存：0.2218 / 5% = 4.436 → 4.44
+  assert.equal(priceAtYield(0.2218, 5), 4.44);
+});
+
+test("priceAtYield rounds once at two decimals", () => {
+  assert.equal(priceAtYield(0.22177, 5), 4.44);
+  assert.equal(priceAtYield(2.016, 5), 40.32);
+});
+
+test("priceAtYield keeps the annual-only definition", () => {
+  assert.equal(priceAtYield(0.28, 5), 5.6);
+});
+
+test("priceAtYield returns null without a usable dividend or yield", () => {
+  assert.equal(priceAtYield(0, 5), null);
+  assert.equal(priceAtYield(-0.1, 5), null);
+  assert.equal(priceAtYield(NaN, 5), null);
+  assert.equal(priceAtYield(0.2, 0), null);
 });

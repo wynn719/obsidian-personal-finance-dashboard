@@ -3,6 +3,7 @@ import { Notice } from "obsidian";
 import { t } from "../../i18n";
 import { CardChip, CardHeader, CardIconButton } from "./common/card-header";
 import { refreshDividendYields } from "../../use-cases/refresh-market-data";
+import { priceAtYield } from "../../services/dividend-yield-service";
 import { formatClockTime } from "../../shared/format";
 import { DataTable, type Column } from "./common/data-table";
 import type { DividendYieldRow } from "../../domain/models";
@@ -75,6 +76,19 @@ export function DividendYieldSection({
       header: t("dividendYield.col.price"),
       numeric: true,
       cell: (r) => mask(r.price.toFixed(2)),
+    },
+    {
+      key: "targetPrice",
+      header: t("dividendYield.col.targetPrice"),
+      numeric: true,
+      // 目标股息率对应价只由 TTM 决定，不随现价变动
+      cell: (r) => {
+        const targetPrice = priceAtYield(
+          r.ttmPerShare,
+          DIVIDEND_YIELD_HIGHLIGHT,
+        );
+        return mask(targetPrice === null ? "—" : targetPrice.toFixed(2));
+      },
     },
     {
       key: "ttm",

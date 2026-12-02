@@ -30,17 +30,18 @@ import {
 } from "../../use-cases/checkin";
 import type { CheckinStore } from "../../storage/checkins-store";
 
-/** 近三个月 = 13 个完整周（91 天），最后一列是当前周 */
-const RECENT_WEEKS = 13;
-const RECENT_MONTHS = 3;
+/** 近一年 = 53 个完整周（GitHub 同款列数），最后一列是当前周 */
+const RECENT_WEEKS = 53;
+const RECENT_MONTHS = 12;
 /** 只给 周一 / 周三 / 周五 三行写左侧标签，与 GitHub 一致 */
 const LABELED_WEEKDAYS = [0, 2, 4];
 
 /**
  * 热力记录卡（工作台）—— GitHub contribution graph 风格。
  *
- * 13 列 × 7 行：每列一周（周一 → 周日），每格一天；颜色只表达当天记录条数。
+ * 53 列 × 7 行：每列一周（周一 → 周日），每格一天；颜色只表达当天记录条数。
  * 顶部按「该周是否包含某月 1 号」标月份，左侧只标周一 / 周三 / 周五。
+ * 一年放不进取值区，所以整图横向滚动，默认停在最右（最近几周）。
  * 点格子 = 选日期，底部快捷项和输入框都作用于「选中日」；未来日期置灰不可点。
  * 快捷项只是入口，不是记录的前提；删除快捷项只删入口，历史记录仍留在图里。
  */
@@ -55,6 +56,9 @@ export function CheckinHeatmapSection({ store }: { store: CheckinStore }) {
   const [editing, setEditing] = useState(() => store.getData().items.length === 0);
   const [itemDraft, setItemDraft] = useState("");
   const graphRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  /** 用户是否停在最右端；只有在这种情况下，布局变化才重新贴右 */
+  const pinnedRef = useRef(true);
 
   // 跨天时把「今天」推进；只有选中日还停在旧今天时才跟着走，
   // 避免用户正在回看某一天时被强行拉回今天。
@@ -79,17 +83,47 @@ export function CheckinHeatmapSection({ store }: { store: CheckinStore }) {
   const rangeStart = weeks[0][0];
   const rangeDates = new Set(weeks.flat());
 
-  // 选中日只在窗口内有效；长期开着窗口时防止它滑出近三个月
+  // 选中日只在窗口内有效；长期开着窗口时防止它滑出近一年
   useEffect(() => {
     if (selected < rangeStart || selected > today) setSelected(today);
   }, [selected, rangeStart, today]);
+
+  // 一列一年，窄容器必然放不下：横向滚动，默认停在最右（最新）。
+  // 工作台 panel 是常驻 + CSS 隐藏的，挂载时宽度为 0、量不到 scrollWidth，
+  // 所以同时观察容器：第一次拿到真实宽度（0 → n）时再贴右。
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+
+    const pin = () => {
+      scroller.scrollLeft = scroller.scrollWidth - scroller.clientWidth;
+    };
+    const sync = () => {
+      pinnedRef.current =
+        scroller.scrollWidth - scroller.scrollLeft - scroller.clientWidth < 8;
+    };
+
+    pin();
+    scroller.addEventListener("scroll", sync, { passive: true });
+
+    const observer = new ResizeObserver(() => {
+      if (pinnedRef.current) pin();
+    });
+    observer.observe(scroller);
+    if (graphRef.current) observer.observe(graphRef.current);
+
+    return () => {
+      scroller.removeEventListener("scroll", sync);
+      observer.disconnect();
+    };
+  }, [rangeStart]);
 
   const selectedLogs = logsOn(data, selected);
   const todayDone = logsOn(data, today).length > 0;
   const streak = currentStreak(data, today);
   const rangeLogCount = data.logs.filter((log) => rangeDates.has(log.date)).length;
 
-  // 月份标签落在「该周包含 1 号」的那一列；13 周通常正好 3 个标签
+  // 月份标签落在「该周包含 1 号」的那一列；53 周大致 12~13 个标签
   const weekMonthLabels = weeks.map((week) => {
     const first = week.find((key) => key.endsWith("-01"));
     if (!first) return "";
@@ -173,43 +207,48 @@ export function CheckinHeatmapSection({ store }: { store: CheckinStore }) {
         }
       />
 
-      <div
-        className="finance-checkin-graph"
-        ref={graphRef}
-        role="group"
-        aria-label={t("checkin.title")}
-      >
-        <span className="finance-checkin-month" aria-hidden="true" />
-        {weekMonthLabels.map((label, index) => (
-          <span className="finance-checkin-month" key={`month-${index}`}>
-            {label}
-          </span>
-        ))}
-
-        {Array.from({ length: 7 }, (_, row) => (
-          <Fragment key={`row-${row}`}>
-            <span className="finance-checkin-weekday" aria-hidden="true">
-              {LABELED_WEEKDAYS.includes(row) ? labels[row] : ""}
+      <div className="finance-checkin-scroll" ref={scrollRef}>
+        <div
+          className="finance-checkin-graph"
+          ref={graphRef}
+          role="group"
+          aria-label={t("checkin.title")}
+          style={{
+            gridTemplateColumns: `var(--checkin-label-col) repeat(${weeks.length}, var(--checkin-cell))`,
+          }}
+        >
+          <span className="finance-checkin-month" aria-hidden="true" />
+          {weekMonthLabels.map((label, index) => (
+            <span className="finance-checkin-month" key={`month-${index}`}>
+              {label}
             </span>
-            {weeks.map((week) => {
-              const key = week[row];
-              const cellLogs = logsOn(data, key);
-              return (
-                <HeatCell
-                  key={key}
-                  dateKey={key}
-                  level={levelOf(cellLogs.length)}
-                  logs={cellLogs}
-                  selected={key === selected}
-                  future={key > today}
-                  tabIndex={key === selected ? 0 : -1}
-                  onSelect={() => setSelected(key)}
-                  onKeyDown={(event) => handleCellKeyDown(event, key)}
-                />
-              );
-            })}
-          </Fragment>
-        ))}
+          ))}
+
+          {Array.from({ length: 7 }, (_, row) => (
+            <Fragment key={`row-${row}`}>
+              <span className="finance-checkin-weekday" aria-hidden="true">
+                {LABELED_WEEKDAYS.includes(row) ? labels[row] : ""}
+              </span>
+              {weeks.map((week) => {
+                const key = week[row];
+                const cellLogs = logsOn(data, key);
+                return (
+                  <HeatCell
+                    key={key}
+                    dateKey={key}
+                    level={levelOf(cellLogs.length)}
+                    logs={cellLogs}
+                    selected={key === selected}
+                    future={key > today}
+                    tabIndex={key === selected ? 0 : -1}
+                    onSelect={() => setSelected(key)}
+                    onKeyDown={(event) => handleCellKeyDown(event, key)}
+                  />
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
       </div>
 
       <div className="finance-checkin-footer">

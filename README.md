@@ -25,7 +25,7 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
   - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price, plus the price that would yield 5%
   - **US ETF premium monitor** — 16 Nasdaq / S&P 500 QDII ETFs: live premium vs latest NAV, fee & scale, rows ≤ 3% highlighted (filterable)
   - **A-share turnover monitor** — combined Shanghai + Shenzhen turnover, signed change vs the previous session at the same clock time, and Hang Seng TECH turnover in HKD; compact on mobile, with this week's daily turnover chart on desktop; auto-fetches once per plugin session, then only on 🔄
-- 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the last 3 months; one tap for shortcuts; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
+- 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the past year (horizontally scrollable on narrow panes, pinned to the latest weeks); one tap for shortcuts; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
 - 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and track real fills against the plan:
   - Two trigger modes per stage: drawdown vs the locked reference buy price, or an explicit target price
   - Three amount strategies (fixed / increasing / custom) with live budget validation — allocated, unallocated, and per-stage share

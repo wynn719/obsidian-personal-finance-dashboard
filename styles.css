@@ -3799,19 +3799,29 @@
 /* ════════════════════════════════════════════════════════════
    19. 热力记录热力图（工作台）
    ════════════════════════════════════════════════════════════ */
-/* GitHub contribution graph：13 列（周）× 7 行（周一 → 周日）。
-   固定格尺寸并居中，窄容器用 container query 缩格；
+/* GitHub contribution graph：一年 53 列（周）× 7 行（周一 → 周日）。
+   列数由组件按 RECENT_WEEKS 内联下发 grid-template-columns，这里只给格与标签列的尺寸；
+   窄容器放不下时整图横向滚动，默认停在最右（最近几周）。
    所有按钮选择器都要带容器前缀（≥0,2,0）——
    Obsidian 的 button:not(.clickable-icon) 是 (0,1,1)，会压掉单类名的宽度/内边距/背景。 */
+.finance-checkin-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
 .finance-checkin-graph {
   --checkin-cell: 18px;
   --checkin-gap: 3px;
+  --checkin-label-col: 30px;
   display: grid;
-  grid-template-columns: 30px repeat(13, var(--checkin-cell));
   grid-template-rows: 14px repeat(7, var(--checkin-cell));
   gap: var(--checkin-gap);
   width: fit-content;
-  max-width: 100%;
+  /* 左右各留 3px：选中环是 2px box-shadow，贴边时会被滚动容器的 overflow 裁掉 */
+  padding: 0 3px;
   margin: 0 auto;
 }
 
@@ -4095,21 +4105,7 @@
   margin-top: 8px;
 }
 
-.finance-checkin-section {
-  container-type: inline-size;
-}
-
-@container (max-width: 340px) {
-  .finance-checkin-graph {
-    --checkin-cell: 15px;
-  }
-}
-
-@container (max-width: 280px) {
-  .finance-checkin-graph {
-    --checkin-cell: 13px;
-  }
-}
+/* 格子尺寸全端一致：放不下就横向滚动，不再靠缩格塞进 13 列 */
 
 /* ════════════════════════════════════════════════════════════
    20. 移动端双栏市场信号（红利低波 + 美股 ETF）

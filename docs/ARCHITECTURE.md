@@ -233,17 +233,22 @@ currency. `components/holding-tracker.tsx` renders it with `CardHeader` + `DataT
 ### Check-in heatmap (workbench)
 
 `domain/checkins.ts` is pure and takes "today" from the caller (no system clock inside):
-`recentWeeks` (13 complete Monday-start weeks ending with the current week), `weekDates`, `levelOf`
+`recentWeeks` (N complete Monday-start weeks ending with the current week), `weekDates`, `levelOf`
 (0–4 distinct logs per day, capped at `CHECKIN_MAX_LEVEL = 4`), `currentStreak`, `monthShortLabels`
 and weekday labels per locale. `components/checkin-heatmap.tsx` renders a GitHub-contribution-style
-13 × 7 grid: month labels sit over the week containing each month's 1st, only Mon / Wed / Fri get a
-left rail label, future days are disabled, and clicking a cell selects that day. A bottom day bar
-holds shortcut chips acting on the selected day (defaults to today). Logs are independent of the
-shortcut palette, so deleting a shortcut keeps its history; hand-written one-off logs still render as
-dashed chips. Logs older than the 13-week window stay in
-`Checkins.md` and still count for the streak, but are not rendered. Keyboard users get a roving
-tabindex (arrow keys move a day/week, Home returns to today). The component re-checks the date every
-minute and on focus/visibility so an Obsidian window left open overnight does not log into yesterday.
+53 × 7 grid (one year): the column count is derived from `RECENT_WEEKS` and passed inline as
+`grid-template-columns`, month labels sit over the week containing each month's 1st, only
+Mon / Wed / Fri get a left rail label, future days are disabled, and clicking a cell selects that
+day. A year does not fit a narrow pane, so the grid lives in `.finance-checkin-scroll`
+(`overflow-x: auto`) and is pinned to the right edge (most recent weeks) on mount and whenever the
+layout resizes while the user is still parked there — a `ResizeObserver` re-pins because the
+workbench panel mounts hidden with zero width. A bottom day bar holds shortcut chips acting on the
+selected day (defaults to today). Logs are independent of the shortcut palette, so deleting a
+shortcut keeps its history; hand-written one-off logs still render as dashed chips. Logs older than
+the one-year window stay in `Checkins.md` and still count for the streak, but are not rendered.
+Keyboard users get a roving tabindex (arrow keys move a day/week, Home returns to today); `focus()`
+scrolls the cell into view. The component re-checks the date every minute and on focus/visibility so
+an Obsidian window left open overnight does not log into yesterday.
 Writes go through `use-cases/checkin.ts`; the store replaces its data object on every successful
 write, so identity-based memoisation is safe.
 

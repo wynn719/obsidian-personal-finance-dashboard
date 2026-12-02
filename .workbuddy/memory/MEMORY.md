@@ -98,3 +98,9 @@ Obsidian 个人财务仪表盘插件。架构基础见 `AGENTS.md`（细节 `doc
 - 序列化同时掐正文首尾空行，否则每次保存多一行空行、幂等性破掉
 - 测试：`npm test`（esbuild 打包 → `node --test`；三个 suite：accumulation 45 例 / market 17 例 / misc 4 例，`scripts/test.mjs` 里加 suite 只需登记 entry+目录+env 名）。预览：`/tmp/fd-preview/` 的 `preview-acc.tsx` + `acc.html`，固定 bundle 路径 `/tmp/fd-preview/acc-bundle.mjs`（别用 `tail -1` 取 tmpdir，会拿到旧包）
 - 第二批未做：历史复盘与策略统计（`src/accumulation/stats.ts` 只有占位）
+
+## 热力记录（Checkins，2026-11-27 改为近一年）
+- `components/checkin-heatmap.tsx` 的 `RECENT_WEEKS = 53`（近一年）+ `RECENT_MONTHS = 12`；列数不能再写死在 CSS，由组件内联下发 `gridTemplateColumns: var(--checkin-label-col) repeat(N, var(--checkin-cell))`
+- 整图放在 `.finance-checkin-scroll`（`overflow-x: auto`）里；**默认贴右**（最新几周），靠 `ResizeObserver` 观察 scroller + graph 复贴——工作台 panel 常驻但 CSS 隐藏，挂载时宽度为 0，量不到 scrollWidth
+- 贴右只在「用户本来就在最右」时发生（`pinnedRef` 由 scroll 监听维护），否则会把回看历史的用户拽走
+- 删掉了原先按容器宽度缩格的 @container（15/13px）与 `container-type`，格子全端 18px；graph 左右各留 3px padding，否则 2px 选中环贴边会被 overflow 裁掉

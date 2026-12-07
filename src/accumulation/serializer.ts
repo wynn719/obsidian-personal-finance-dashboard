@@ -2,10 +2,11 @@
  * AccumulationPlan → 计划 Markdown。
  *
  * round-trip 分工：
- * - frontmatter 已知键、4 张表：插件全量重写；
+ * - frontmatter 已知键、2 张表：插件全量重写；
  * - frontmatter 未知键：保留原始整行，插在已知键之后；
  * - `# 投资逻辑` / `# 复盘`：用户正文，逐行原样输出；
- * - 其它未知分节：整段原样跟随在文末。
+ * - 其它未知分节：整段原样跟随在文末；
+ * - 已下线的成交 / 价格分节与现价字段：不再写回。
  *
  * 分节标题与表头统一用英文（与 Finance/Misc.md 的既有习惯一致），
  * 读入侧中英文都认，所以手写中文标题也能正常工作。
@@ -18,9 +19,7 @@ import { SECTION_TITLES } from "./parser";
 import type {
   AccumulationPlan,
   AccumulationStage,
-  AccumulationTrade,
   PlanAdjustment,
-  PricePoint,
 } from "./types";
 
 const STAGE_HEADERS = [
@@ -56,22 +55,6 @@ const STAGE_ALIGN: Array<"left" | "right"> = [
   "left",
 ];
 
-const TRADE_HEADERS = ["ID", "Date", "Stage", "Side", "Price", "Quantity", "Amount", "Fee", "Note"];
-const TRADE_ALIGN: Array<"left" | "right"> = [
-  "left",
-  "left",
-  "right",
-  "left",
-  "right",
-  "right",
-  "right",
-  "right",
-  "left",
-];
-
-const PRICE_HEADERS = ["Date", "Price", "Note"];
-const PRICE_ALIGN: Array<"left" | "right"> = ["left", "right", "left"];
-
 const ADJUST_HEADERS = ["Date", "Stage", "Field", "Before", "After", "Note"];
 const ADJUST_ALIGN: Array<"left" | "right"> = ["left", "right", "left", "left", "left", "left"];
 
@@ -93,24 +76,6 @@ function stageRow(stage: AccumulationStage): string {
     stage.skipReason ?? "",
     stage.voidedAt ?? "",
   ]);
-}
-
-function tradeRow(trade: AccumulationTrade): string {
-  return buildRow([
-    trade.id,
-    trade.date,
-    trade.stageOrder === null ? "" : String(trade.stageOrder),
-    trade.side,
-    formatPrice(trade.price, 4),
-    formatPrice(trade.quantity, 6),
-    formatCents(trade.amountCents),
-    formatCents(trade.feeCents),
-    trade.note,
-  ]);
-}
-
-function priceRow(point: PricePoint): string {
-  return buildRow([point.date, formatPrice(point.price, 4), point.note]);
 }
 
 function adjustmentRow(item: PlanAdjustment): string {
@@ -153,8 +118,6 @@ function frontmatterBlock(plan: AccumulationPlan): string {
   lines.push(`updatedAt: ${plan.updatedAt}`);
   lines.push(`totalBudget: ${formatCents(plan.totalBudgetCents)}`);
   lines.push(`referencePrice: ${formatPrice(plan.referencePrice, 4)}`);
-  lines.push(`currentPrice: ${formatPrice(plan.currentPrice, 4)}`);
-  if (plan.priceUpdatedAt) lines.push(`priceUpdatedAt: ${plan.priceUpdatedAt}`);
   lines.push(`reserveRatio: ${plan.reserveRatio}`);
   lines.push(`amountMode: ${plan.amountMode}`);
   lines.push(`requireConfirmDefault: ${plan.requireConfirmDefault ? "true" : "false"}`);
@@ -181,24 +144,6 @@ export function serializePlan(plan: AccumulationPlan): string {
       STAGE_ALIGN,
       stages.map(stageRow),
       plan.orphanRows[SECTION_TITLES.stages],
-    ),
-  );
-  blocks.push(
-    tableBlock(
-      SECTION_TITLES.trades,
-      TRADE_HEADERS,
-      TRADE_ALIGN,
-      plan.trades.map(tradeRow),
-      plan.orphanRows[SECTION_TITLES.trades],
-    ),
-  );
-  blocks.push(
-    tableBlock(
-      SECTION_TITLES.prices,
-      PRICE_HEADERS,
-      PRICE_ALIGN,
-      plan.prices.map(priceRow),
-      plan.orphanRows[SECTION_TITLES.prices],
     ),
   );
   blocks.push(

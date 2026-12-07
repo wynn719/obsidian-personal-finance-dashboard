@@ -14,21 +14,6 @@ export function makeStage(overrides = {}) {
   };
 }
 
-export function makeTrade(overrides = {}) {
-  return {
-    id: `t${Math.random().toString(36).slice(2, 8)}`,
-    date: "2026-01-01",
-    stageOrder: 1,
-    side: "buy",
-    price: 10,
-    quantity: 100,
-    amountCents: 100000,
-    feeCents: 0,
-    note: "",
-    ...overrides,
-  };
-}
-
 export function makePlan(overrides = {}) {
   return {
     id: "pl_test",
@@ -41,13 +26,10 @@ export function makePlan(overrides = {}) {
     updatedAt: "2026-01-01T00:00:00.000Z",
     totalBudgetCents: 12500000,
     referencePrice: 100,
-    currentPrice: 100,
     reserveRatio: 0,
     amountMode: "custom",
     requireConfirmDefault: true,
     stages: [],
-    trades: [],
-    prices: [],
     adjustments: [],
     logic: "",
     review: "",

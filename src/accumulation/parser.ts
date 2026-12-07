@@ -12,21 +12,18 @@
 import type {
   AccumulationPlan,
   AccumulationStage,
-  AccumulationTrade,
   AccAssetType,
   AccCurrency,
   AccMarket,
   AmountMode,
   PlanAdjustment,
   PlanWarning,
-  PricePoint,
   RawSection,
   StageKind,
-  TradeSide,
   TriggerMode,
 } from "./types";
 import { ASSET_TYPES, AMOUNT_MODES, MARKETS, STAGE_KINDS, TRIGGER_MODES } from "./types";
-import { parseInteger, parseMoneyToCents, parseNumber, toCents } from "./money";
+import { parseInteger, parseMoneyToCents, parseNumber } from "./money";
 import { parseTable } from "./table";
 export class PlanParseError extends Error {
   constructor(message: string) {
@@ -38,8 +35,6 @@ export class PlanParseError extends Error {
 // 写回时使用的规范标题（读入时中英文都认）
 export const SECTION_TITLES = {
   stages: "Stages",
-  trades: "Trades",
-  prices: "Prices",
   adjustments: "Adjustments",
   logic: "Investment Thesis",
   review: "Review",
@@ -50,6 +45,9 @@ export interface SplitDocument {
   extraFrontmatter: string[];
   sections: RawSection[];
 }
+
+/** 已下线功能的旧字段：读入时直接丢弃，不再写回 */
+const OBSOLETE_KEYS = new Set(["currentPrice", "priceUpdatedAt"]);
 
 const KNOWN_KEYS = new Set([
   "id",
@@ -62,8 +60,6 @@ const KNOWN_KEYS = new Set([
   "updatedAt",
   "totalBudget",
   "referencePrice",
-  "currentPrice",
-  "priceUpdatedAt",
   "reserveRatio",
   "amountMode",
   "requireConfirmDefault",
@@ -114,7 +110,7 @@ export function splitDocument(raw: string): SplitDocument {
       const key = match[1];
       const value = unquote(match[2]);
       if (KNOWN_KEYS.has(key)) frontmatter[key] = value;
-      else extraFrontmatter.push(line.trim());
+      else if (!OBSOLETE_KEYS.has(key)) extraFrontmatter.push(line.trim());
     }
     cursor = end + 1;
   }
@@ -135,12 +131,13 @@ export function splitDocument(raw: string): SplitDocument {
   return { frontmatter, extraFrontmatter, sections };
 }
 
-type SectionKey = keyof typeof SECTION_TITLES | "unknown";
+type SectionKey = keyof typeof SECTION_TITLES | "unknown" | "obsolete";
 
 function sectionKey(title: string): SectionKey {
   if (/阶段|stage/i.test(title)) return "stages";
-  if (/成交|trade/i.test(title)) return "trades";
-  if (/价格|price/i.test(title)) return "prices";
+  // 成交 / 价格分节属于已下线功能：不再解析，也不再当未知分节回写，保存时顺带清掉
+  if (/成交|trade/i.test(title)) return "obsolete";
+  if (/价格|price/i.test(title)) return "obsolete";
   if (/调整|adjust/i.test(title)) return "adjustments";
   if (/投资逻辑|逻辑|thesis|logic/i.test(title)) return "logic";
   if (/复盘|review/i.test(title)) return "review";
@@ -267,90 +264,6 @@ function parseStages(
   return [...byOrder.values()].sort((a, b) => a.order - b.order);
 }
 
-function parseTrades(
-  section: RawSection | undefined,
-  canonicalTitle: string,
-  warnings: PlanWarning[],
-  orphanRows: Record<string, string[]>,
-): AccumulationTrade[] {
-  if (!section) return [];
-  const table = parseTable(section.lines);
-  const trades: AccumulationTrade[] = [];
-  const orphan = [...table.orphan];
-
-  table.rows.forEach((cells, idx) => {
-    const where = `${section.title}:${idx + 1}`;
-    if (cells.length < 6) {
-      orphan.push(table.rowLines[idx]);
-      pushWarn(warnings, "table.tooFewColumns", where, `${cells.length} columns`);
-      return;
-    }
-    const date = parseDate(cells[1]);
-    if (!date) {
-      orphan.push(table.rowLines[idx]);
-      pushWarn(warnings, "trade.invalidDate", where, cells[1]);
-      return;
-    }
-    const price = parseNumber(cells[4]) ?? 0;
-    const quantity = parseNumber(cells[5]) ?? 0;
-    const side = normalizeEnum<TradeSide>(cells[3] ?? "", ["buy", "sell"] as const, "buy");
-    const amountCents = parseMoneyToCents(cells[6]) ?? toCents(price * quantity);
-    const feeCents = parseMoneyToCents(cells[7]) ?? 0;
-    if (cells.length > 9) {
-      pushWarn(warnings, "trade.extraColumns", where, `${cells.length} columns`);
-    }
-    const stageOrder = parseInteger(cells[2]);
-
-    trades.push({
-      id: cells[0] || `pl_t${Date.now().toString(36)}${idx}`,
-      date,
-      stageOrder: stageOrder && stageOrder > 0 ? stageOrder : null,
-      side,
-      price,
-      quantity,
-      amountCents,
-      feeCents,
-      note: cells[8] || "",
-    });
-  });
-
-  if (orphan.length > 0) orphanRows[canonicalTitle] = orphan;
-  return trades;
-}
-
-function parsePrices(
-  section: RawSection | undefined,
-  canonicalTitle: string,
-  warnings: PlanWarning[],
-  orphanRows: Record<string, string[]>,
-): PricePoint[] {
-  if (!section) return [];
-  const table = parseTable(section.lines);
-  const byDate = new Map<string, PricePoint>();
-  const orphan = [...table.orphan];
-
-  table.rows.forEach((cells, idx) => {
-    const where = `${section.title}:${idx + 1}`;
-    if (cells.length < 2) {
-      orphan.push(table.rowLines[idx]);
-      pushWarn(warnings, "table.tooFewColumns", where, `${cells.length} columns`);
-      return;
-    }
-    const date = parseDate(cells[0]);
-    const price = parseNumber(cells[1]);
-    if (!date || price === null) {
-      orphan.push(table.rowLines[idx]);
-      pushWarn(warnings, "price.invalidRow", where, table.rowLines[idx]);
-      return;
-    }
-    // 同一天后写覆盖：一天内多次改价不该堆成一串点
-    byDate.set(date, { date, price, note: cells[2] || "" });
-  });
-
-  if (orphan.length > 0) orphanRows[canonicalTitle] = orphan;
-  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-}
-
 function parseAdjustments(
   section: RawSection | undefined,
   canonicalTitle: string,
@@ -424,6 +337,7 @@ export function parsePlan(raw: string, filePath: string, opts: ParseOptions = {}
   const unknownSections: RawSection[] = [];
   for (const section of doc.sections) {
     const key = sectionKey(section.title);
+    if (key === "obsolete") continue;
     if (key === "unknown") {
       if (section.lines.some((l) => l.trim())) unknownSections.push(section);
       continue;
@@ -444,8 +358,6 @@ export function parsePlan(raw: string, filePath: string, opts: ParseOptions = {}
     updatedAt: meta.updatedAt?.trim() || new Date().toISOString(),
     totalBudgetCents,
     referencePrice,
-    currentPrice: parseNumber(meta.currentPrice) ?? 0,
-    priceUpdatedAt: parseDate(meta.priceUpdatedAt),
     reserveRatio,
     amountMode: normalizeEnum<AmountMode>(meta.amountMode ?? "", AMOUNT_MODES, "custom"),
     requireConfirmDefault: parseBool(meta.requireConfirmDefault) ?? true,
@@ -458,8 +370,6 @@ export function parsePlan(raw: string, filePath: string, opts: ParseOptions = {}
       warnings,
       orphanRows,
     ),
-    trades: parseTrades(bySection.get("trades"), SECTION_TITLES.trades, warnings, orphanRows),
-    prices: parsePrices(bySection.get("prices"), SECTION_TITLES.prices, warnings, orphanRows),
     adjustments: parseAdjustments(
       bySection.get("adjustments"),
       SECTION_TITLES.adjustments,

@@ -122,9 +122,6 @@ export function AccumulationPlanForm({
   const [referencePrice, setReferencePrice] = useState(
     existingPlan ? String(existingPlan.referencePrice) : "",
   );
-  const [currentPrice, setCurrentPrice] = useState(
-    existingPlan ? String(existingPlan.currentPrice) : "",
-  );
   const [reserveRatio, setReserveRatio] = useState(
     existingPlan ? String(existingPlan.reserveRatio) : "0",
   );
@@ -167,16 +164,13 @@ export function AccumulationPlanForm({
     }
   };
 
-  // 已经有过成交的阶段不允许改参数：历史不能被新计划覆盖
+  // 已确认 / 已跳过 / 已作废的阶段不允许改参数：状态标记不能被新计划覆盖
   const lockedOrders = useMemo(() => {
     if (!existingPlan) return new Set<number>();
-    const traded = new Set(
-      existingPlan.trades
-        .map((trade) => trade.stageOrder)
-        .filter((order): order is number => typeof order === "number"),
-    );
     return new Set(
-      existingPlan.stages.filter((stage) => traded.has(stage.order)).map((stage) => stage.order),
+      existingPlan.stages
+        .filter((stage) => stage.confirmedAt || stage.skippedAt || stage.voidedAt)
+        .map((stage) => stage.order),
     );
   }, [existingPlan]);
 
@@ -203,6 +197,8 @@ export function AccumulationPlanForm({
       .map((draft) => {
       const dropPct = parseNumber(draft.dropPct) ?? 0;
       const target = parseNumber(draft.targetPrice);
+      // 状态标记不在草稿里编辑，但必须原样带回去，否则保存计划会把完成/跳过记录抹掉
+      const previous = existingPlan?.stages.find((stage) => stage.order === draft.order);
       return {
         order: draft.order,
         label: stageLabel(draft.kind, dropPct, draft.order),
@@ -213,6 +209,10 @@ export function AccumulationPlanForm({
         targetPrice: target !== null && target > 0 ? target : undefined,
         plannedCents: parseMoneyToCents(draft.planned) ?? 0,
         requiresConfirm: draft.kind === "right" ? true : draft.requiresConfirm,
+        confirmedAt: previous?.confirmedAt,
+        skippedAt: previous?.skippedAt,
+        skipReason: previous?.skipReason,
+        voidedAt: previous?.voidedAt,
       };
     });
 
@@ -249,7 +249,6 @@ export function AccumulationPlanForm({
       }
       const price = String(fetched.price);
       if (!referencePrice.trim()) setReferencePrice(price);
-      if (!currentPrice.trim()) setCurrentPrice(price);
     } finally {
       setLooking(false);
     }
@@ -401,12 +400,11 @@ export function AccumulationPlanForm({
       return;
     }
 
-    // 名称 / 参考价 / 现价留空时先补一次行情：
+    // 名称 / 参考价留空时先补一次行情：
     // 用户可能填完代码直接点保存，没走到失焦查询。
     let finalName = name.trim();
     let finalRefPrice = refPrice;
-    let finalCurrent = parseNumber(currentPrice) ?? 0;
-    if (!finalName || finalRefPrice <= 0 || finalCurrent <= 0) {
+    if (!finalName || finalRefPrice <= 0) {
       const fetched = await fetchQuoteName(symbol.trim());
       if (fetched) {
         if (!finalName) {
@@ -416,10 +414,6 @@ export function AccumulationPlanForm({
         if (finalRefPrice <= 0) {
           finalRefPrice = fetched.price;
           setReferencePrice(String(fetched.price));
-        }
-        if (finalCurrent <= 0) {
-          finalCurrent = fetched.price;
-          setCurrentPrice(String(fetched.price));
         }
       }
     }
@@ -455,8 +449,6 @@ export function AccumulationPlanForm({
             currency,
             totalBudgetCents: budgetCents,
             referencePrice: finalRefPrice,
-            currentPrice: finalCurrent,
-            priceUpdatedAt: finalCurrent > 0 ? existingPlan.priceUpdatedAt ?? todayString() : undefined,
             reserveRatio: reserve,
             amountMode,
             requireConfirmDefault,
@@ -475,7 +467,6 @@ export function AccumulationPlanForm({
           createdAt,
           totalBudgetCents: budgetCents,
           referencePrice: finalRefPrice,
-          currentPrice: finalCurrent,
           reserveRatio: reserve,
           amountMode,
           requireConfirmDefault,
@@ -502,6 +493,7 @@ export function AccumulationPlanForm({
         <label className="finance-field">
           <span className="finance-field-label">{t("acc.form.symbol")}</span>
           <input
+            type="text"
             value={symbol}
             placeholder={t("acc.form.symbolPlaceholder")}
             onChange={(event) => handleSymbolChange(event.target.value)}
@@ -520,6 +512,7 @@ export function AccumulationPlanForm({
         <label className="finance-field">
           <span className="finance-field-label">{t("acc.form.name")}</span>
           <input
+            type="text"
             value={name}
             placeholder={t("acc.form.namePlaceholder")}
             onChange={(event) => {
@@ -613,16 +606,6 @@ export function AccumulationPlanForm({
           />
         </label>
         <label className="finance-field">
-          <span className="finance-field-label">{t("acc.form.currentPrice")}</span>
-          <input
-            type="number"
-            min="0"
-            step="0.001"
-            value={currentPrice}
-            onChange={(event) => setCurrentPrice(event.target.value)}
-          />
-        </label>
-        <label className="finance-field">
           <span className="finance-field-label">{t("acc.form.reserveRatio")}</span>
           <input
             type="number"
@@ -694,7 +677,7 @@ export function AccumulationPlanForm({
             ))}
           </select>
         </label>
-        <label className="finance-field">
+        <label className="finance-field finance-field-check">
           <span className="finance-field-label">{t("acc.form.requireConfirm")}</span>
           <input
             type="checkbox"
@@ -736,74 +719,91 @@ export function AccumulationPlanForm({
       </div>
 
       <div className="finance-acc-stage-editor">
-        <div className="finance-acc-stage-editor-head">
-          <span>#</span>
-          <span>{t("acc.form.stage.drop")}</span>
-          <span>{t("acc.form.stage.target")}</span>
-          <span>{t("acc.form.stage.planned")}</span>
-          <span>{t("acc.form.stageRatio")}</span>
-          <span></span>
-        </div>
-        {[...drafts]
-          .sort((a, b) => a.order - b.order)
-          .map((draft) => {
-          const locked = lockedOrders.has(draft.order);
-          const planned = parseMoneyToCents(draft.planned) ?? 0;
-          const ratio = deployable > 0 ? (planned / deployable) * 100 : 0;
-          const preview = computeTriggerPrice({
-            order: draft.order,
-            label: "",
-            kind: draft.kind,
-            triggerMode: draft.triggerMode,
-            anchorPrice: refPrice,
-            dropPct: parseNumber(draft.dropPct) ?? 0,
-            targetPrice: parseNumber(draft.targetPrice) ?? undefined,
-            plannedCents: planned,
-            requiresConfirm: draft.requiresConfirm,
-          });
-          return (
-            <div className="finance-acc-stage-editor-row" key={draft.key} data-locked={locked ? "true" : undefined}>
-              <span className="finance-acc-stage-order">
-                {draft.order}
-                <span className="finance-acc-muted">
-                  {" "}
-                  {t("acc.stage.col.trigger")} {preview > 0 ? formatPrice(preview) : "—"}
-                </span>
-              </span>
-              <input
-                type="number"
-                step="0.5"
-                disabled={locked}
-                value={draft.dropPct}
-                onChange={(event) => patchDraft(draft.key, { dropPct: event.target.value })}
-              />
-              <input
-                type="number"
-                step="0.001"
-                disabled={locked}
-                value={draft.targetPrice}
-                placeholder="—"
-                onChange={(event) => patchDraft(draft.key, { targetPrice: event.target.value })}
-              />
-              <input
-                type="number"
-                step="0.01"
-                disabled={locked}
-                value={draft.planned}
-                onChange={(event) => patchDraft(draft.key, { planned: event.target.value })}
-              />
-              <span className="finance-acc-stage-preview">{formatPctPlain(ratio, 1)}</span>
-              <button
-                className="finance-btn-small"
-                disabled={locked}
-                onClick={() => handleRemoveStage(draft.key)}
-                title={t("acc.form.stage.remove")}
-              >
-                <Icon name="trash-2" />
-              </button>
+        {drafts.length === 0 ? (
+          /* 空表头比空列表更让人困惑：直接说清楚下一步做什么 */
+          <p className="finance-empty finance-acc-stage-empty">
+            {t("acc.form.stage.empty")}
+          </p>
+        ) : (
+          <>
+            <div className="finance-acc-stage-editor-head">
+              <span>#</span>
+              <span>{t("acc.form.stage.drop")}</span>
+              <span>{t("acc.form.stage.target")}</span>
+              <span>{t("acc.form.stage.planned")}</span>
+              <span>{t("acc.form.stageRatio")}</span>
+              <span></span>
             </div>
-          );
-        })}
+            {[...drafts]
+              .sort((a, b) => a.order - b.order)
+              .map((draft) => {
+                const locked = lockedOrders.has(draft.order);
+                const planned = parseMoneyToCents(draft.planned) ?? 0;
+                const ratio = deployable > 0 ? (planned / deployable) * 100 : 0;
+                const preview = computeTriggerPrice({
+                  order: draft.order,
+                  label: "",
+                  kind: draft.kind,
+                  triggerMode: draft.triggerMode,
+                  anchorPrice: refPrice,
+                  dropPct: parseNumber(draft.dropPct) ?? 0,
+                  targetPrice: parseNumber(draft.targetPrice) ?? undefined,
+                  plannedCents: planned,
+                  requiresConfirm: draft.requiresConfirm,
+                });
+                return (
+                  <div
+                    className="finance-acc-stage-editor-row"
+                    key={draft.key}
+                    data-locked={locked ? "true" : undefined}
+                  >
+                    <span className="finance-acc-stage-order">
+                      {draft.order}
+                      <span className="finance-acc-muted">
+                        {" "}
+                        {t("acc.stage.col.trigger")} {preview > 0 ? formatPrice(preview) : "—"}
+                      </span>
+                    </span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      disabled={locked}
+                      value={draft.dropPct}
+                      onChange={(event) => patchDraft(draft.key, { dropPct: event.target.value })}
+                    />
+                    <input
+                      type="number"
+                      step="0.001"
+                      disabled={locked}
+                      value={draft.targetPrice}
+                      placeholder="—"
+                      onChange={(event) =>
+                        patchDraft(draft.key, { targetPrice: event.target.value })
+                      }
+                    />
+                    <input
+                      type="number"
+                      step="0.01"
+                      disabled={locked}
+                      value={draft.planned}
+                      onChange={(event) => patchDraft(draft.key, { planned: event.target.value })}
+                    />
+                    <span className="finance-acc-stage-preview">
+                      {formatPctPlain(ratio, 1)}
+                    </span>
+                    <button
+                      className="finance-btn-small"
+                      disabled={locked}
+                      onClick={() => handleRemoveStage(draft.key)}
+                      title={t("acc.form.stage.remove")}
+                    >
+                      <Icon name="trash-2" />
+                    </button>
+                  </div>
+                );
+              })}
+          </>
+        )}
       </div>
 
       <h3 className="finance-acc-form-section">{t("acc.form.section.text")}</h3>

@@ -150,7 +150,7 @@ function FinanceAppContent({
     assetType: "all",
     status: "all",
   });
-  const [accSortKey, setAccSortKey] = useState<PlanSortKey>("nextTrigger");
+  const [accSortKey, setAccSortKey] = useState<PlanSortKey>("progress");
   const { refreshing, refreshQuotes } = useQuoteRefresh(store);
   // 每一层二级页进入时的 scrollTop；弹栈时逐层还原（持仓管理 → 单条编辑也适用）
   const scrollStackRef = useRef<number[]>([]);
@@ -453,9 +453,6 @@ function FinanceAppContent({
             onBack={closePage}
             onEditPlan={(plan) =>
               requestForm({ kind: "accumulation-plan", plan })
-            }
-            onOpenTrade={(planId, trade) =>
-              requestForm({ kind: "accumulation-trade", planId, trade })
             }
             onCreate={() => requestForm({ kind: "accumulation-plan" })}
           />

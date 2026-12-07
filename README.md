@@ -22,16 +22,15 @@ A beautifully designed [Obsidian](https://obsidian.md) plugin for tracking perso
 - 🔎 **Holdings Tracker** — Workbench module grouping holdings into A-share / HK / US tables, with live price and diluted cost; diluted cost is entered in the holding form (optional, native currency, may be negative) and live quotes reuse the existing refresh path
 - 🧭 **Market Signal Modules** — Four independent modules (results cached to `Misc.md`), each with its own refresh:
   - **MA250 strategy signal** — CSI Dividend Low-Volatility 100 (930955): deviation from its 250-day moving average with buy / hold / sell-sweet-spot / overheated zones (intraday live price fills in today's bar, so a refresh is never a day behind)
-  - **High dividend TTM** — 9-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price, plus the price that would yield 5%
+  - **High dividend TTM** — 10-stock A-share tracker: latest implemented annual + interim dividend per share ÷ live price, plus the price that would yield 5%
   - **US ETF premium monitor** — 16 Nasdaq / S&P 500 QDII ETFs: live premium vs latest NAV, fee & scale, rows ≤ 3% highlighted (filterable)
   - **A-share turnover monitor** — combined Shanghai + Shenzhen turnover, signed change vs the previous session at the same clock time, and Hang Seng TECH turnover in HKD; compact on mobile, with this week's daily turnover chart on desktop; auto-fetches once per plugin session, then only on 🔄
 - 🔥 **Check-in Heatmap** — Workbench module for logging what you did each day on a GitHub-style heatmap of the past year (horizontally scrollable on narrow panes, pinned to the latest weeks); one tap for shortcuts; color depth = number of logs, and deleting a shortcut keeps its history (stored in `Checkins.md`)
-- 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and track real fills against the plan:
+- 📦 **Position Tracker (分批建仓)** — Plan a budget, split it into staged entries, and tick stages off as you execute them:
   - Two trigger modes per stage: drawdown vs the locked reference buy price, or an explicit target price
   - Three amount strategies (fixed / increasing / custom) with live budget validation — allocated, unallocated, and per-stage share
-  - Record real trades independently of the plan: multiple fills per stage, partial execution, skipping a stage with a reason
-  - Moving weighted-average cost, unrealized P/L, remaining budget, budget usage, and a per-stage plan-vs-actual deviation table
-  - Manual price updates with a price history, so max drawdown is either genuinely computed or explicitly marked “incomplete”
+  - Mark a stage done or skip it with a reason; progress = planned amount of completed stages ÷ planned amount still to execute
+  - Budget-only, no fills or quotes: actual holdings stay in the holdings module, so the plan never pretends to know your cost
   - One Markdown file per plan — hand-editable, round-trip safe, archived instead of deleted
 - 📁 **Markdown-First** — All data stored as human-readable Markdown files, fully portable and versionable
 - 🔒 **Privacy Mode** — One-click toggle to mask all financial numbers with `***`
@@ -94,9 +93,9 @@ The Allocation tab has one page-level statistics period: monthly (pick a month),
 
 The build card on the workbench, after the MA250 signal and ETF premium monitor. Click its title or **All** to open the tracker — it takes over the workbench panel, with a back button in the top-left corner.
 
-**Plan list** — market / asset type / status filters plus four sort keys (P&L, budget used, updated, distance to trigger). Each row shows price, average cost, invested, remaining budget, floating P&L, progress and the next trigger price.
+**Plan list** — market / asset type / status filters plus two sort keys (progress, updated). Each row shows total budget, allocated amount, progress, the next trigger price and status.
 
-**Creating a plan** — basics (name, symbol, market, asset type, currency, created date), capital (total budget, reference buy price, current price, reserved %), and the strategy:
+**Creating a plan** — basics (name, symbol, market, asset type, currency, created date), capital (total budget, reference buy price, reserved %), and the strategy:
 
 | Concept | Meaning |
 |---------|---------|
@@ -107,17 +106,14 @@ The build card on the workbench, after the MA250 signal and ETF premium monitor.
 
 Budget validation is live: allocated, unallocated, and each stage's share are recomputed on every keystroke. Unallocated budget is allowed — it does not have to be distributed.
 
-**Detail page** — ten metrics on top (budget, invested, remaining, usage, shares, average cost, current price, market value, unrealized P&L and its rate), then:
+**Detail page** — six budget metrics on top (budget, reserved, deployable, allocated, unallocated, progress), then:
 
-- **Next entry** — stage, trigger price, current price, distance (below/above), planned amount, remaining budget. Reaching the trigger is highlighted, but it is **not** a buy signal: record a trade, adjust the amount, or skip the stage yourself. Right-side confirmation only ever triggers on an explicit “mark confirmed”, never on a price rise.
-- **On-exchange premium hint** — when the symbol is on the premium watchlist (513500 / 513650 / 159612 / 159655 etc.), "Next Entry" shows the cached premium. Above 3 % it warns that the trigger price does not mean the index has fallen that far, and asks for confirmation when recording a buy. Data comes from the last refresh of the workbench "ETF premium monitor"; no extra request is made.
-- **Stage timeline** — planned vs actual per stage, status (pending / triggered / partial / done / skipped / void), trade date
-- **Plan vs actual** — per-stage planned, actual, deviation, and share of budget, including a row for trades not assigned to any stage
-- **Trades** — add / edit / delete; amount auto-computes from price × quantity but stays editable; fees count towards the budget
-- **Price update** — inline, no dialog; also appends a price point (one per day) used for max drawdown
+- **Next entry** — stage, trigger price and planned amount. A trigger is **not** a buy signal: mark the stage done once you execute it, or skip it. Right-side confirmation only ever moves on an explicit “mark confirmed”, never on a price rise.
+- **On-exchange premium hint** — when the symbol is on the premium watchlist (513500 / 513650 / 159612 / 159655 etc.), "Next Entry" shows the cached premium. Above 3 % it warns that the trigger price does not mean the index has fallen that far. Data comes from the last refresh of the workbench "ETF premium monitor"; no extra request is made.
+- **Stage timeline** — per stage: trigger price, planned amount, status (pending / done / skipped / void) and the completion date; each pending row has “mark done” and “skip” actions
 - **Plan changes**, **thesis** and **review** — the latter two are free text you own; the plugin never rewrites them
 
-> Planning never overwrites history: stage status is *derived* from trades + current price, and editing a plan only touches stages that have no fills yet.
+> The tracker is plan-only: stage state comes from the marks you set, never from fills or quotes. Editing a plan locks stages that are already done, skipped or voided.
 
 ### Stock Holdings Module
 
@@ -148,7 +144,7 @@ Four independent modules. The MA250 signal and ETF premium monitor sit at the to
 | Module | What it shows | Data source |
 |--------|---------------|-------------|
 | **MA250 strategy signal** | CSI Dividend Low-Volatility 100 (930955): latest close vs the 250-day average, deviation, and strategy zone (buy < 0 / hold 0–3% / sell sweet spot 3–6% / overheated > 6%); during the session the live quote is appended as today's bar, so the card shows the current level instead of yesterday's close | csindex.com.cn (index-perf, T+1 daily) + East Money push2 / Xueqiu (intraday live) |
-| **High dividend TTM** | 9 A-share tracker stocks: latest implemented annual + interim dividend per share ÷ live price, sorted by yield (the exact definition used by the companion daily automation); also shows its "5% price" = TTM ÷ 5% (derived in the UI, not persisted) | East Money dividend API + Tencent quotes |
+| **High dividend TTM** | 10 A-share tracker stocks: latest implemented annual + interim dividend per share ÷ live price, sorted by yield (the exact definition used by the companion daily automation); also shows its "5% price" = TTM ÷ 5% (derived in the UI, not persisted) | East Money dividend API + Tencent quotes |
 | **US ETF premium monitor** | 16 Nasdaq / S&P 500 QDII ETFs: price, premium vs latest published NAV, combined fee and scale; shows only ≤ 3% rows by default, toggle for all 16; on mobile the pair card shows a low-premium summary (scrolls inside the list) and leaves the filter to desktop / wide layouts | Tencent quotes (qt.gtimg.cn) |
 | **A-share turnover monitor** | Combined Shanghai + Shenzhen cumulative turnover (成交额), signed % vs the previous session at the same clock time (full-day after the close), and Hang Seng TECH turnover in HKD. Mobile keeps the three headline values; desktop / compact adds this week's daily turnover bars. One automatic fetch per plugin session, then only the 🔄 button | Tencent quotes (`qt.gtimg.cn`, field 37) + Tencent minute history (`web.ifzq.gtimg.cn`, last 5 sessions) |
 
@@ -365,7 +361,7 @@ The workbench heatmap stores its data in a standalone file (default `Finance/Che
 
 #### Accumulation plans — one file per plan
 
-A plan file is a flat YAML frontmatter plus four tables and two free-text sections:
+A plan file is a flat YAML frontmatter plus two tables and two free-text sections:
 
 ```markdown
 ---
@@ -378,7 +374,6 @@ currency: CNY
 createdAt: 2026-09-01
 totalBudget: 125000.00
 referencePrice: 1500
-currentPrice: 1290.88
 reserveRatio: 0
 amountMode: custom
 requireConfirmDefault: true
@@ -390,18 +385,6 @@ requireConfirmDefault: true
 |------|------|------|----------|--------|-------|--------|--------|----------|--------|--------|----------|----------|----------|
 | 1 | 首次建仓 | first | drop | 1500 | 0.00 |  | 1500 | 10000.00 | true | 2026-09-12 |  |  |  |
 | 2 | 左侧补仓 -8% | left | drop | 1500 | 8.00 |  | 1380 | 15000.00 | false |  |  |  |  |
-
-# Trades
-
-| ID | Date | Stage | Side | Price | Quantity | Amount | Fee | Note |
-|----|------|------|------|------|----------|--------|-----|------|
-| pl_t0001 | 2026-09-12 | 1 | buy | 1402.5 | 7 | 9817.50 | 5.00 | 提前建仓 |
-
-# Prices
-
-| Date | Price | Note |
-|------|-------|------|
-| 2026-09-12 | 1402.5 | 建仓日 |
 
 # Adjustments
 
@@ -419,8 +402,9 @@ requireConfirmDefault: true
 ```
 
 - Money is written with 2 decimals and **no thousands separators**; the currency lives in frontmatter
-- The `Trigger` column is a **read-only derived column** — it is always recomputed from `Anchor × (1 − Drop%)` (or `Target`), so editing it by hand has no effect. Anchor prices are locked at creation, which is why fills never shift the plan
-- Stage status (`pending` / `triggered` / `partial` / `completed`) is **derived** from trades + current price; only `SkippedAt`, `VoidedAt` and `ConfirmedAt` are persisted
+- The `Trigger` column is a **read-only derived column** — it is always recomputed from `Anchor × (1 − Drop%)` (or `Target`), so editing it by hand has no effect. Anchor prices are locked at creation, so the plan never drifts
+- Stage status (`pending` / `completed` / `skipped` / `voided`) is **derived** from the persisted marks `ConfirmedAt`, `SkippedAt` and `VoidedAt`; there are no trades or price points
+- Legacy `# Trades` / `# Prices` sections and the `currentPrice` / `priceUpdatedAt` keys are ignored on read and removed the next time the plan is saved
 - Unknown frontmatter keys, unknown `#` sections and the two free-text sections are preserved verbatim
 - A file the parser cannot understand is reported and frozen (never overwritten) — see [docs/ACCUMULATION.md](docs/ACCUMULATION.md) for the full format, hand-editing rules and calculation definitions
 
@@ -476,15 +460,14 @@ src/
 │   └── zh.ts
 ├── i18n.ts                     # t() / locale switching (thin runtime)
 ├── accumulation/               # Position tracker — pure TS, no obsidian import
-│   ├── types.ts                # Plan / stage / trade / price models (integer cents)
+│   ├── types.ts                # Plan / stage models (integer cents)
 │   ├── money.ts                # Cent arithmetic & comma-free formatting
 │   ├── table.ts                # Markdown table I/O (empty cells preserved)
 │   ├── parser.ts               # frontmatter + sections → plan (tolerant)
 │   ├── serializer.ts           # plan → Markdown (round-trip safe)
-│   ├── calc.ts                 # Cost basis, budget, triggers, plan-vs-actual, drawdown
+│   ├── calc.ts                 # Budget, trigger prices, stage state, progress
 │   ├── template.ts             # Default stage template & amount strategies
-│   ├── store.ts                # AccumulationStore: adapter IO, write queue, hash dedupe
-│   └── stats.ts                # Portfolio review statistics (batch 2, placeholder)
+│   └── store.ts                # AccumulationStore: adapter IO, write queue, hash dedupe
 ├── react/                      # Preact UI layer
 │   ├── dashboard-app.tsx       # Top-level dashboard component & tab state
 │   ├── command-feedback.ts     # CommandResult → Notice (the only place)
@@ -499,7 +482,7 @@ src/
 │   │                           #   use-dashboard-period / use-quote-refresh
 │   ├── components/             # Feature components; each props interface lives in its file
 │   │   ├── common/             # card-header, data-table (shared primitives)
-│   │   └── accumulation/       # card, list, detail, timeline, trades…
+│   │   └── accumulation/       # card, list, detail, stage timeline…
 │   └── forms/                  # Snapshot / cash flow / recurring / dividend / holding / accumulation
 │                               #   + form-page (secondary page shell) & form-registry (shared spec)
 └── views/
@@ -514,9 +497,9 @@ src/
 - **Container-Driven Responsive Layout** — A `ResizeObserver` on the view container derives a `full` / `compact` / `mobile` layout and dispatches it via a `data-layout` attribute + context; components consume that instead of guessing from the viewport (fixes the Obsidian split-pane mismatch)
 - **Observer Pattern** — `DataStore`, `AccumulationStore` and `CheckinStore` each notify the UI on any data change for automatic re-rendering
 - **Manual Refresh, Cached to Disk** — Market data modules (quotes, index signal, dividend yields, ETF premiums, turnover) persist their last result to `Misc.md`; there is no background polling or timer. Opening the dashboard refreshes them (5-minute dedupe), except the turnover monitor, which auto-fetches once per plugin session; after that each card refreshes on 🔄
-- **No Live Prices in the Tracker** — The position tracker deliberately takes manual prices only. It never places orders, and “price hit the trigger” is never treated as a buy signal
+- **Plan-Only Tracker** — The tracker records a plan, not fills: no live prices, no cost basis, no P/L. It never places orders, and “price hit the trigger” is never treated as a buy signal
 - **Integer Cents** — All money in the tracker is stored as integer cents, rounded only at the parse/write boundary, so Markdown never accumulates float artefacts
-- **Derived Stage State** — Trades are the single source of truth: stage status is recomputed on read, which is what makes plan edits unable to corrupt history
+- **Manual Stage State** — Stage status is derived from the marks you set; editing a plan locks stages that are already done, skipped or voided
 - **Cross-Year Writes** — Adding records to a different year automatically handles file switching
 
 ---
@@ -567,7 +550,7 @@ skill is added or edited in one place only.
 
 ### Tests
 
-`npm test` needs no test framework: `scripts/test.mjs` bundles the pure modules into a temporary ESM bundle, then hands it to Node's built-in test runner. Covered: money parsing/formatting, moving weighted-average cost (partial sells, full liquidation, oversell), budget boundaries, stage status derivation, right-side confirmation, trigger-price anchoring, next-entry hints, insufficient-drawdown samples, cross-currency FX fallbacks, frontmatter tolerance, empty-cell column integrity, escaped pipes, unknown-key preservation, serialization idempotency, `AccumulationStore` CRUD against an in-memory adapter, and allocation period ranges plus cross-year store CRUD (`tests/finance`).
+`npm test` needs no test framework: `scripts/test.mjs` bundles the pure modules into a temporary ESM bundle, then hands it to Node's built-in test runner. Covered: money parsing/formatting, budget boundaries, stage-status precedence, manual completion/skip, trigger-price anchoring, next-entry hints, cross-currency FX fallbacks, frontmatter tolerance, empty-cell column integrity, escaped pipes, unknown-key preservation, legacy trade/price cleanup, serialization idempotency, `AccumulationStore` CRUD against an in-memory adapter, and allocation period ranges plus cross-year store CRUD (`tests/finance`).
 
 ### Releasing
 

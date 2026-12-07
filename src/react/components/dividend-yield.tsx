@@ -11,7 +11,7 @@ import type { DataStore } from "../../storage/finance-repository";
 
 /**
  * TTM 股息率表（独立模块）：
- * 9 只 A 股跟踪池，口径与 WorkBuddy 每日股票分析自动化一致
+ * 10 只 A 股跟踪池，口径与 WorkBuddy 每日股票分析自动化一致
  * （最近一次已实施年报 + 最近一次已实施中期）。
  * 手动刷新，结果缓存于 Misc.md。
  */

@@ -7,16 +7,15 @@ import { AccBadge } from "./accumulation-badge";
 interface StageTimelineProps {
   views: StageView[];
   maskNumbers: boolean;
-  onRecord: (stageOrder: number) => void;
   onSkip: (stageOrder: number) => void;
   onConfirm: (stageOrder: number) => void;
 }
 
 /**
  * 阶段时间线：纯 CSS 竖线 + 节点。
- * 计划额用虚线下划（弱），实际额加粗（强），一眼能看出「计划多少、实际打了多少」。
+ * 计划额加粗，触发价与跌幅并排；完成/跳过由用户手动标记，不读取行情。
  */
-export function StageTimeline({ views, maskNumbers, onRecord, onSkip, onConfirm }: StageTimelineProps) {
+export function StageTimeline({ views, maskNumbers, onSkip, onConfirm }: StageTimelineProps) {
   const mask = (text: string) => (maskNumbers ? "***" : text);
 
   if (views.length === 0) {
@@ -27,8 +26,7 @@ export function StageTimeline({ views, maskNumbers, onRecord, onSkip, onConfirm 
     <div className="finance-acc-timeline">
       {views.map((view) => {
         const { stage } = view;
-        const settled = view.status === "completed" || view.status === "skipped" || view.status === "voided";
-        const canConfirm = stage.kind === "right" && !stage.confirmedAt && !settled;
+        const settled = view.status !== "pending";
         return (
           <div
             className="finance-acc-timeline-item"
@@ -43,9 +41,6 @@ export function StageTimeline({ views, maskNumbers, onRecord, onSkip, onConfirm 
                   {stage.order}. {stage.label}
                 </span>
                 <AccBadge status={view.status} />
-                {view.priceReached && view.status !== "completed" ? (
-                  <span className="finance-acc-flag">{t("acc.stage.reached.yes")}</span>
-                ) : null}
               </span>
 
               <span className="finance-acc-stage-meta">
@@ -61,15 +56,9 @@ export function StageTimeline({ views, maskNumbers, onRecord, onSkip, onConfirm 
                     {mask(formatCents(stage.plannedCents))}
                   </span>
                 </span>
-                <span>
-                  {t("acc.stage.col.actual")}{" "}
-                  <span className="finance-acc-amount-actual">
-                    {mask(formatCents(view.actualCents))}
-                  </span>
-                </span>
-                {view.lastTradeDate ? (
+                {stage.confirmedAt ? (
                   <span className="finance-acc-muted">
-                    {t("acc.stage.col.tradeDate")} {view.lastTradeDate}
+                    {t("acc.stage.col.confirmedDate")} {stage.confirmedAt}
                   </span>
                 ) : null}
                 {stage.skipReason ? (
@@ -79,23 +68,14 @@ export function StageTimeline({ views, maskNumbers, onRecord, onSkip, onConfirm 
             </span>
 
             <span className="finance-acc-stage-actions">
-              {canConfirm ? (
-                <button
-                  className="finance-btn-small"
-                  onClick={() => onConfirm(stage.order)}
-                  title={t("acc.action.markConfirmed")}
-                >
-                  <Icon name="check" />
-                </button>
-              ) : null}
               {!settled ? (
                 <>
                   <button
                     className="finance-btn-small"
-                    onClick={() => onRecord(stage.order)}
-                    title={t("acc.detail.next.btn.trade")}
+                    onClick={() => onConfirm(stage.order)}
+                    title={t("acc.action.markCompleted")}
                   >
-                    <Icon name="plus" />
+                    <Icon name="check" />
                   </button>
                   <button
                     className="finance-btn-small"

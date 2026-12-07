@@ -28,7 +28,7 @@ myCustomKey: 保留我
 | Order | Label | Kind | Mode | Anchor | Drop% | Target | Trigger | Planned | Confirm | ConfirmedAt | SkippedAt | SkipReason | VoidedAt |
 |------|------|------|----------|--------|-------|--------|--------|----------|--------|--------|----------|----------|----------|
 | 1 | 首次建仓 | first | drop | 1500.00 | 0.00 |  | 1500.00 | 10000.00 | true | 2026-09-12 |  |  |  |
-| 2 | 左侧补仓-8% | left | drop | 1500.00 | 8.00 |  | 9999.00 | 15000.00 | false |  |  |  |  |
+| 2 | 左侧补仓-8% | left | drop | 1500.00 | 8.00 |  | 9999.00 | 15000.00 | false |  | 2026-10-30 | 止盈 \\| 止损 备注 |  |
 | 3 | 右侧确认突破 | right | target | 1500.00 |  | 1560.00 | 1560.00 | 30000.00 | true |  |  |  |  |
 
 # Trades
@@ -75,12 +75,14 @@ test("frontmatter and every section parse into the expected shape", () => {
   assert.equal(plan.currency, "CNY");
   assert.equal(plan.totalBudgetCents, 12500000);
   assert.equal(plan.referencePrice, 1500);
-  assert.equal(plan.currentPrice, 1290.88);
-  assert.equal(plan.priceUpdatedAt, "2026-11-03");
+  // 已下线字段：读入时丢弃，不残留到内存模型
+  assert.equal(plan.currentPrice, undefined);
+  assert.equal(plan.priceUpdatedAt, undefined);
+  assert.equal(plan.trades, undefined);
+  assert.equal(plan.prices, undefined);
   assert.equal(plan.reserveRatio, 0);
   assert.equal(plan.amountMode, "custom");
   assert.equal(plan.stages.length, 3);
-  assert.equal(plan.trades.length, 1);
   assert.equal(plan.adjustments.length, 1);
   assert.equal(plan.warnings.length, 0);
 });
@@ -91,7 +93,8 @@ test("empty cells keep their column position instead of shifting the row", () =>
   assert.equal(stage2.targetPrice, undefined);
   assert.equal(stage2.plannedCents, 1500000);
   assert.equal(stage2.requiresConfirm, false);
-  assert.equal(stage2.skipReason, undefined);
+  assert.equal(stage2.skippedAt, "2026-10-30");
+  assert.equal(stage2.skipReason, "止盈 | 止损 备注");
 
   const stage3 = plan.stages[2];
   assert.equal(stage3.kind, "right");
@@ -110,16 +113,23 @@ test("the trigger column is read-only: it is recomputed from anchor and drop", (
 
 test("escaped pipes survive the table round trip", () => {
   const plan = parsePlan(SAMPLE, "600519-pl_7f3k2m9q.md");
-  assert.equal(plan.trades[0].note, "止盈 | 止损 备注");
+  assert.equal(plan.stages[1].skipReason, "止盈 | 止损 备注");
   const text = serializePlan(plan);
   assert.ok(text.includes("止盈 \\| 止损 备注"));
 });
 
-test("same-day price points collapse to the last one", () => {
+test("legacy trades, prices and price frontmatter are dropped on write", () => {
   const plan = parsePlan(SAMPLE, "600519-pl_7f3k2m9q.md");
-  assert.equal(plan.prices.length, 2);
-  assert.equal(plan.prices[1].date, "2026-10-20");
-  assert.equal(plan.prices[1].price, 1300);
+  const text = serializePlan(plan);
+  assert.ok(!text.includes("# Trades"));
+  assert.ok(!text.includes("# Prices"));
+  assert.ok(!text.includes("currentPrice"));
+  assert.ok(!text.includes("priceUpdatedAt"));
+  assert.ok(!text.includes("1402.50"));
+  assert.ok(!text.includes("建仓日"));
+  // 未知键与自定义分节仍然保留
+  assert.ok(text.includes("myCustomKey: 保留我"));
+  assert.ok(text.includes("# My Custom Section"));
 });
 
 test("prose keeps pipes, hashes and blank lines verbatim", () => {

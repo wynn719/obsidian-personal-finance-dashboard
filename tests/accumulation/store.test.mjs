@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const acc = await import(process.env.ACC_BUNDLE);
-const { AccumulationStore, parsePlan, buildStageViews, computePlanMetrics } = acc;
+const { AccumulationStore, parsePlan, buildStageViews, planProgressPct, derivePlanStatus } = acc;
 
 /** 内存文件系统：只实现 AccumulationStore 用到的那几个 adapter 方法 */
 function makeAdapter() {
@@ -64,7 +64,6 @@ const input = {
   createdAt: "2026-01-01",
   totalBudgetCents: 1000000,
   referencePrice: 10,
-  currentPrice: 9.5,
   reserveRatio: 0,
   amountMode: "custom",
   requireConfirmDefault: true,
@@ -89,61 +88,37 @@ test("create writes one markdown file under plans/ and it parses back", async ()
   const raw = adapter.files.get(path);
   assert.ok(raw.includes("totalBudget: 10000.00"));
   assert.ok(raw.includes("# Stages"));
-  // 建计划时录的现价要留下第一个价格点，否则回撤永远算不出来
-  assert.ok(raw.includes("# Prices"));
+  assert.ok(!raw.includes("# Trades"));
+  assert.ok(!raw.includes("# Prices"));
+  assert.ok(!raw.includes("currentPrice"));
   assert.equal(parsePlan(raw, path).stages.length, 2);
 });
 
-test("price updates keep one point per day and drive the metrics", async () => {
+test("confirmed and skipped stages persist and drive status and progress", async () => {
   const adapter = makeAdapter();
   const store = new AccumulationStore(makePlugin(adapter), "Finance/Investment/Accumulation");
   await store.load();
   const plan = await store.createPlan(input);
+  const path = store.getPath(plan.id);
 
-  await store.setPrice(plan.id, 9.2, "2026-02-01");
-  await store.setPrice(plan.id, 8.8, "2026-02-01");
-  await store.setPrice(plan.id, 9.0, "2026-02-02");
-
-  const reloaded = store.getPlan(plan.id);
-  // 建计划时写入的「当天现价」仍在，同一天两次改价只保留最后一次
-  assert.equal(reloaded.prices.length, 3);
-  assert.equal(reloaded.prices.filter((point) => point.date === "2026-02-01").length, 1);
-  assert.equal(reloaded.prices[0].price, 8.8);
-  assert.equal(reloaded.currentPrice, 9);
-  assert.equal(reloaded.priceUpdatedAt, "2026-02-02");
-
-  const views = buildStageViews(reloaded);
-  assert.equal(views[0].status, "triggered");
-  // 第 2 档触发价 = 10 × (1 − 10%) = 9，现价正好 9 → 已触发（边界含等号）
-  assert.equal(views[1].status, "triggered");
-  assert.equal(buildStageViews({ ...reloaded, currentPrice: 9.5 })[1].status, "pending");
-});
-
-test("trades accumulate into position cost without touching the plan stages", async () => {
-  const adapter = makeAdapter();
-  const store = new AccumulationStore(makePlugin(adapter), "Finance/Investment/Accumulation");
-  await store.load();
-  const plan = await store.createPlan(input);
-
-  await store.addTrade(plan.id, {
-    id: "pl_t1",
-    date: "2026-02-01",
-    stageOrder: 1,
-    side: "buy",
-    price: 9.5,
-    quantity: 100,
-    amountCents: 95000,
-    feeCents: 500,
-    note: "",
+  const [first, second] = plan.stages;
+  await store.updatePlan(plan.id, {
+    stages: [
+      { ...first, confirmedAt: "2026-02-01" },
+      { ...second, skippedAt: "2026-02-02", skipReason: "逻辑变了" },
+    ],
   });
 
   const reloaded = store.getPlan(plan.id);
-  assert.equal(reloaded.trades.length, 1);
-  assert.equal(reloaded.stages[0].plannedCents, 400000);
-  const metrics = computePlanMetrics(reloaded);
-  assert.equal(metrics.investedCents, 95500);
-  assert.equal(metrics.shares, 100);
-  assert.equal(metrics.avgCost, 9.55);
+  const views = buildStageViews(reloaded);
+  assert.deepEqual(views.map((view) => view.status), ["completed", "skipped"]);
+  assert.equal(planProgressPct(views), 100);
+  assert.equal(derivePlanStatus(reloaded, views), "completed");
+  assert.equal(reloaded.stages[1].skipReason, "逻辑变了");
+
+  const raw = adapter.files.get(path);
+  assert.ok(raw.includes("2026-02-01"));
+  assert.ok(raw.includes("逻辑变了"));
 });
 
 test("reload picks up files written by hand", async () => {
@@ -153,10 +128,10 @@ test("reload picks up files written by hand", async () => {
   const plan = await store.createPlan(input);
   const path = store.getPath(plan.id);
 
-  adapter.files.set(path, adapter.files.get(path).replace("currentPrice: 9.5", "currentPrice: 7.77"));
+  adapter.files.set(path, adapter.files.get(path).replace("totalBudget: 10000.00", "totalBudget: 20000.00"));
   await store.reload();
 
-  assert.equal(store.getPlan(plan.id).currentPrice, 7.77);
+  assert.equal(store.getPlan(plan.id).totalBudgetCents, 2000000);
 });
 
 test("archive moves the file into archive/ and keeps the plan reachable", async () => {

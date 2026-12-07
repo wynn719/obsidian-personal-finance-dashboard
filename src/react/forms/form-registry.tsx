@@ -2,10 +2,7 @@ import type { ReactNode } from "react";
 import type { DataStore } from "../../storage/finance-repository";
 import type { FinanceCalculator } from "../../domain/calculator";
 import type { AccumulationStore } from "../../accumulation/store";
-import type {
-  AccumulationPlan,
-  AccumulationTrade,
-} from "../../accumulation/types";
+import type { AccumulationPlan } from "../../accumulation/types";
 import type {
   AssetSnapshot,
   CashFlowRecord,
@@ -18,7 +15,6 @@ import type {
 import { t } from "../../i18n";
 import { HoldingsManage } from "../components/holdings-manage";
 import { AccumulationPlanForm } from "./accumulation-plan-form";
-import { AccumulationTradeForm } from "./accumulation-trade-form";
 import { AssetSnapshotForm } from "./asset-snapshot-form";
 import { CashFlowForm } from "./cash-flow-form";
 import { DividendForm } from "./dividend-form";
@@ -44,13 +40,7 @@ export type FinanceFormSpec =
   | { kind: "recurring"; rule?: RecurringExpense }
   | { kind: "holding"; holding?: StockHolding }
   | { kind: "holdings" }
-  | { kind: "accumulation-plan"; plan?: AccumulationPlan }
-  | {
-      kind: "accumulation-trade";
-      planId: string;
-      trade?: AccumulationTrade;
-      defaultStageOrder?: number | null;
-    };
+  | { kind: "accumulation-plan"; plan?: AccumulationPlan };
 
 export interface FinanceFormDeps {
   store: DataStore;
@@ -88,8 +78,6 @@ export function financeFormTitle(spec: FinanceFormSpec): string {
       return t("modal.holdingsManage.title");
     case "accumulation-plan":
       return spec.plan ? t("acc.form.titleEdit") : t("acc.form.titleCreate");
-    case "accumulation-trade":
-      return spec.trade ? t("acc.trade.titleEdit") : t("acc.trade.titleCreate");
   }
 }
 
@@ -164,17 +152,6 @@ export function renderFinanceForm(
         <AccumulationPlanForm
           store={accumulationStore}
           existingPlan={spec.plan}
-          premiums={store.getEtfPremiums()}
-          onClose={onClose}
-        />
-      );
-    case "accumulation-trade":
-      return (
-        <AccumulationTradeForm
-          store={accumulationStore}
-          planId={spec.planId}
-          defaultStageOrder={spec.defaultStageOrder}
-          existingTrade={spec.trade}
           premiums={store.getEtfPremiums()}
           onClose={onClose}
         />

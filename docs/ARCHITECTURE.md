@@ -208,7 +208,7 @@ rendered by `renderFinanceForm`. There is no Modal presentation:
 
 The spec covers snapshots (month categories), cash flow (income/expense categories), dividends
 (stock-name datalist), holdings (single holding / holdings table), recurring rules and
-accumulation plans/trades. The holding form also captures an optional per-share diluted `costPrice`
+accumulation plans. The holding form also captures an optional per-share diluted `costPrice`
 in the native currency (may be ≤ 0) for the workbench holdings tracker.
 
 ## Module notes
@@ -254,9 +254,11 @@ write, so identity-based memoisation is safe.
 
 ### Accumulation (position tracker)
 
-`src/accumulation/` is fully decoupled from `DataStore`. Integer cents everywhere, derived stage
-states (`pending/triggered/partial/completed` from trades + prices; only `skippedAt` / `voidedAt` /
-`confirmedAt` are persisted), manual prices only. Details: [`ACCUMULATION.md`](ACCUMULATION.md).
+`src/accumulation/` is fully decoupled from `DataStore`. Plan-only: integer cents, no fills, no
+quote fetching. Stage state is derived from the persisted user marks (`confirmedAt` / `skippedAt` /
+`voidedAt` → `completed` / `skipped` / `voided`, else `pending`); progress counts planned amounts of
+completed stages. Legacy `Trades` / `Prices` sections and the `currentPrice` / `priceUpdatedAt`
+frontmatter keys are dropped on the next save. Details: [`ACCUMULATION.md`](ACCUMULATION.md).
 
 ## Market data
 

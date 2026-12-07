@@ -1993,6 +1993,25 @@
   gap: 4px;
 }
 
+/* 布尔字段：手机上做成「标签 + 勾选框」一行。桌面上仍按字段列排，
+   和同一行的两个 select 保持同一套「标签在上、控件在下」的节奏。 */
+[data-layout="mobile"] .finance-field-check {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fd-space-3);
+  min-height: 32px;
+}
+
+[data-layout="mobile"] .finance-field-check .finance-field-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout="mobile"] .finance-field-check input[type="checkbox"] {
+  flex: 0 0 auto;
+}
+
 .finance-field-label {
   font-size: 13px;
   font-weight: 500;
@@ -2031,7 +2050,9 @@
   padding: 8px 10px;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--fd-radius-sm);
-  background: var(--background-modifier-form-field);
+  /* 只改底色：整条 background 会把主题画在 select 右侧的下拉箭头一起清掉，
+     只剩下一个像输入框的白盒子 */
+  background-color: var(--background-modifier-form-field);
   color: var(--text-normal);
   font-size: 14px;
   outline: none;
@@ -2040,6 +2061,11 @@
 .finance-form-surface textarea {
   width: 100%;
   resize: vertical;
+}
+
+/* 主题的下拉箭头画在右侧，文字别压到箭头上 */
+.finance-form-surface select {
+  padding-right: 26px;
 }
 
 .finance-form-surface input:focus,
@@ -2924,10 +2950,10 @@
 
 .finance-acc-compact-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    "name pnl pnl"
-    "bar  bar sub";
+    "name sub"
+    "bar  bar";
   align-items: center;
   gap: 2px var(--fd-space-2);
   width: 100%;
@@ -2963,13 +2989,6 @@
   white-space: nowrap;
 }
 
-.finance-acc-row-pnl {
-  grid-area: pnl;
-  text-align: right;
-  font-size: var(--fd-table-font);
-  font-variant-numeric: tabular-nums;
-}
-
 .finance-acc-compact-row .finance-acc-bar {
   grid-area: bar;
 }
@@ -2980,11 +2999,6 @@
   font-size: var(--fd-meta-font);
   color: var(--text-faint);
   white-space: nowrap;
-}
-
-.finance-acc-row-sub[data-reached="true"] {
-  color: var(--fd-warning);
-  font-weight: 600;
 }
 
 /* — 进度条（轨道 + 4px 填充） — */
@@ -3006,23 +3020,8 @@
   transition: width var(--fd-transition-normal);
 }
 
-.finance-acc-bar-fill--plan {
-  /* 计划额用斜纹，和实心的实际额区分开（不引入第三个色块） */
-  background: repeating-linear-gradient(
-    90deg,
-    var(--fd-bar) 0 4px,
-    transparent 4px 8px
-  );
-}
-
-.finance-acc-bar[data-over="true"] .finance-acc-bar-fill:not(.finance-acc-bar-fill--plan) {
+.finance-acc-bar[data-over="true"] .finance-acc-bar-fill {
   background: var(--fd-warning);
-}
-
-.finance-acc-bar-group {
-  display: grid;
-  gap: 2px;
-  min-width: 72px;
 }
 
 /* — 视图容器 — */
@@ -3076,21 +3075,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.finance-acc-pnl-rate {
-  display: block;
-  font-size: var(--fd-meta-font);
-  opacity: 0.7;
-}
-
-.finance-acc-next-price[data-reached="true"] {
-  color: var(--fd-warning);
-  font-weight: 600;
-}
-
-/* — 详情：10 项指标 — */
+/* — 详情：预算指标 — */
 .finance-acc-metric-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--fd-space-2) var(--fd-space-3);
 }
 
@@ -3131,16 +3119,12 @@
 /* — 下一次建仓 — */
 .finance-acc-next {
   display: grid;
-  /* 固定 6 列铺满：auto-fit 会在一张大卡上生成十几个 88px 空轨道，把内容挤在左边 */
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* 固定 3 列：阶段 / 触发价 / 计划额，auto-fit 会在一张大卡上生成空轨道 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--fd-space-2) var(--fd-space-3);
   padding: var(--fd-space-2) var(--fd-space-3);
   border-radius: var(--fd-radius-md);
   background: var(--fd-track);
-}
-
-.finance-acc-next[data-reached="true"] {
-  background: var(--fd-warning-bg);
 }
 
 .finance-acc-next-item {
@@ -3162,6 +3146,9 @@
   min-height: 0;
   padding: 0 var(--fd-space-2);
   justify-content: center;
+  /* .finance-btn-cta 的 8px 上边距是给独占一行的提交键的；
+     这里主按钮和次要按钮并排，不清零会把主按钮压低半格 */
+  margin-top: 0;
 }
 
 .finance-acc-next-hint {
@@ -3292,15 +3279,10 @@
   font-weight: 600;
 }
 
-/* 计划额（弱：虚线下划） vs 实际额（强：加粗） */
+/* 计划额：弱化，和触发价拉开层次 */
 .finance-acc-amount-plan {
   color: var(--text-muted);
   border-bottom: 1px dashed var(--fd-bar);
-}
-
-.finance-acc-amount-actual {
-  font-weight: 600;
-  color: var(--text-normal);
 }
 
 .finance-acc-muted {
@@ -3323,16 +3305,6 @@
   color: var(--text-muted);
 }
 
-.finance-acc-badge[data-status="triggered"] {
-  background: var(--fd-warning-bg);
-  color: var(--fd-warning);
-}
-
-.finance-acc-badge[data-status="partial"] {
-  background: var(--fd-accent-bg);
-  color: var(--fd-accent-strong);
-}
-
 .finance-acc-badge[data-status="active"] {
   background: var(--fd-accent-bg);
   color: var(--fd-accent-strong);
@@ -3353,42 +3325,6 @@
 
 .finance-acc-badge[data-status="voided"] {
   text-decoration: line-through;
-}
-
-/* — 对比表小标题 — */
-.finance-acc-compare-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-/* — 内联改价 — */
-.finance-acc-price {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--fd-space-2);
-}
-
-.finance-acc-price-field {
-  min-width: 110px;
-}
-
-.finance-acc-price input {
-  height: var(--fd-control-size);
-  min-height: 0;
-}
-
-.finance-acc-price .finance-btn {
-  height: var(--fd-control-size);
-  min-height: 0;
-  padding: 0 var(--fd-space-3);
-  justify-content: center;
-}
-
-.finance-acc-price-hint {
-  margin-bottom: 6px;
 }
 
 /* — 正文（投资逻辑 / 复盘）：全项目唯一的成段阅读面 —
@@ -3472,6 +3408,14 @@
   align-items: start;
 }
 
+[data-layout="compact"] .finance-acc-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-layout="mobile"] .finance-acc-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .finance-acc-budget {
   display: flex;
   flex-wrap: wrap;
@@ -3495,24 +3439,30 @@
   margin-left: auto;
 }
 
-/* 模板选择器：紧凑高度，别把「套用模板 / 添加阶段」挤到第二行。
+/* 模板选择器：与同一行的按钮同高同字号；右侧留出主题自带的下拉箭头。
    选择器在 .finance-form-surface 里默认 flex:1 + 40px 高，这里按内容收窄。 */
 .finance-form-page .finance-form-surface .finance-acc-preset-select,
 .finance-acc-stage-toolbar .finance-acc-preset-select {
   flex: 0 1 auto;
   width: auto;
   max-width: 170px;
-  height: var(--fd-control-size);
-  min-height: 0;
-  padding: 0 var(--fd-space-2);
-  font-size: var(--fd-meta-font);
+  height: 36px;
+  min-height: 36px;
+  padding: 0 26px 0 var(--fd-space-3);
+  font-size: 12px;
 }
 
+/* 档位说明是正经信息，不是装饰：太淡会读不出来 */
 .finance-acc-stage-hint {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.finance-acc-stage-empty {
+  margin: var(--fd-space-2) 0;
 }
 
 .finance-acc-stage-editor {
@@ -3587,6 +3537,11 @@
   margin-top: var(--fd-space-3);
 }
 
+/* 同上：取消 / 保存并排时，保存键不能再自带 CTA 的上边距 */
+.finance-acc-form-actions .finance-btn {
+  margin-top: 0;
+}
+
 /* — 响应式：容器宽度驱动，不用媒体查询 — */
 [data-layout="compact"] .finance-acc-metric-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3616,6 +3571,22 @@
 [data-layout="mobile"] .finance-acc-stage-hint {
   flex: 1 0 100%;
   white-space: normal;
+  /* 说明放到选择器 / 按钮下面，作为这组控件的脚注 */
+  order: 2;
+}
+
+/* 按钮组占满整行、从左排起；模板选择器吃掉剩余宽度。
+   否则一组按钮靠右悬着，窄屏还会被挤出容器。 */
+[data-layout="mobile"] .finance-acc-stage-toolbar .finance-acc-head-actions {
+  order: 1;
+  width: 100%;
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+[data-layout="mobile"] .finance-acc-stage-toolbar .finance-acc-preset-select {
+  flex: 1 1 120px;
+  max-width: none;
 }
 
 /* 超投/超额：用警示色，别跟「跌绿」混为一谈 */
@@ -3637,51 +3608,23 @@
   min-width: 64px;
 }
 
-/* 已达触发价的提示不能比背景还弱 */
-.finance-acc-next[data-reached="true"] .finance-acc-next-hint {
-  color: var(--fd-warning);
-  font-weight: 500;
+/* 窄容器里的阶段编辑器：收成紧凑列宽，六列仍在一行内；
+   触发器预览让位给输入框（时间线里还有一份）。 */
+[data-layout="mobile"] .finance-acc-stage-editor-head,
+[data-layout="mobile"] .finance-acc-stage-editor-row {
+  grid-template-columns: 54px 50px 58px minmax(58px, 1fr) 44px 20px;
+  gap: var(--fd-space-1);
 }
 
-.finance-acc-price-hint {
-  white-space: nowrap;
-}
-
-/* — 弹窗内的表单：不依赖 data-layout（弹窗挂在 LayoutProvider 之外），
-     用视口断点把网格收窄；阶段编辑器尽量保持一行，方便逐档对比 — */
-@media (max-width: 900px) {
-  .finance-acc-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 620px) {
-  .finance-acc-form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .finance-acc-stage-editor-head,
-  .finance-acc-stage-editor-row {
-    grid-template-columns: 54px 50px 58px minmax(58px, 1fr) 44px 20px;
-    gap: var(--fd-space-1);
-  }
-
-  .finance-acc-stage-editor-head > span:nth-child(3) {
-    /* 目标价列窄到放不下标签，交给行内 placeholder 表达 */
-    font-size: 0;
-  }
-
-  /* 触发价在时间线里已经有一份，编辑器在窄屏只留序号 */
-  .finance-acc-stage-order .finance-acc-muted {
-    display: none;
-  }
+[data-layout="mobile"] .finance-acc-stage-order .finance-acc-muted {
+  display: none;
 }
 
 /* 320–380px：再收一档列宽，避免阶段编辑器把页面撑出横向滚动 */
 @media (max-width: 380px) {
   .finance-acc-stage-editor-head,
   .finance-acc-stage-editor-row {
-    grid-template-columns: 40px 38px 46px minmax(50px, 1fr) 34px 16px;
+    grid-template-columns: 34px 38px 46px minmax(50px, 1fr) 40px 16px;
     gap: 2px;
   }
 

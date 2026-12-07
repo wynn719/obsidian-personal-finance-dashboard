@@ -18,12 +18,10 @@ import { parsePlan } from "./parser";
 import { serializePlan } from "./serializer";
 import type {
   AccumulationPlan,
-  AccumulationTrade,
   NewPlanInput,
   PlanAdjustment,
   PlanPatch,
   PlanWarning,
-  PricePoint,
 } from "./types";
 
 export interface BrokenPlan {
@@ -63,10 +61,6 @@ function sanitizeSymbol(symbol: string): string {
 
 function newPlanId(): string {
   return `pl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-}
-
-export function newTradeId(): string {
-  return `pl_t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 }
 
 function todayString(): string {
@@ -278,16 +272,6 @@ export class AccumulationStore {
     await this.plugin.app.workspace.openLinkText(path, "");
   }
 
-  getTrades(id: string): AccumulationTrade[] {
-    const plan = this.getPlan(id);
-    if (!plan) return [];
-    return [...plan.trades].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  }
-
-  getPrices(id: string): PricePoint[] {
-    return this.getPlan(id)?.prices ?? [];
-  }
-
   getAdjustments(id: string): PlanAdjustment[] {
     const plan = this.getPlan(id);
     if (!plan) return [];
@@ -410,15 +394,10 @@ export class AccumulationStore {
       updatedAt: new Date().toISOString(),
       totalBudgetCents: input.totalBudgetCents,
       referencePrice: input.referencePrice,
-      currentPrice: input.currentPrice,
-      priceUpdatedAt: input.currentPrice > 0 ? today : undefined,
       reserveRatio: input.reserveRatio,
       amountMode: input.amountMode,
       requireConfirmDefault: input.requireConfirmDefault,
       stages: [...input.stages].sort((a, b) => a.order - b.order),
-      trades: [],
-      // 建计划时的现价作为第一个价格点：让后续回撤至少有个起点
-      prices: input.currentPrice > 0 ? [{ date: today, price: input.currentPrice, note: "" }] : [],
       adjustments: [],
       logic: input.logic,
       review: "",
@@ -454,8 +433,6 @@ export class AccumulationStore {
       if (patch.currency !== undefined) plan.currency = patch.currency;
       if (patch.totalBudgetCents !== undefined) plan.totalBudgetCents = patch.totalBudgetCents;
       if (patch.referencePrice !== undefined) plan.referencePrice = patch.referencePrice;
-      if (patch.currentPrice !== undefined) plan.currentPrice = patch.currentPrice;
-      if (patch.priceUpdatedAt !== undefined) plan.priceUpdatedAt = patch.priceUpdatedAt;
       if (patch.reserveRatio !== undefined) plan.reserveRatio = patch.reserveRatio;
       if (patch.amountMode !== undefined) plan.amountMode = patch.amountMode;
       if (patch.requireConfirmDefault !== undefined) {
@@ -469,48 +446,6 @@ export class AccumulationStore {
       }
       if (adjustments.length > 0) plan.adjustments = [...plan.adjustments, ...adjustments];
 
-      await this.persist(entry);
-    });
-  }
-
-  async setPrice(id: string, price: number, date: string, note = ""): Promise<void> {
-    await this.enqueue(id, async () => {
-      const entry = this.requireEntry(id);
-      await this.refreshIfChanged(entry);
-      const plan = entry.plan;
-      plan.currentPrice = price;
-      plan.priceUpdatedAt = date;
-      // 同一天只留一个点：一天内多次改价不该堆成一串
-      plan.prices = [...plan.prices.filter((point) => point.date !== date), { date, price, note }].sort(
-        (a, b) => a.date.localeCompare(b.date),
-      );
-      await this.persist(entry);
-    });
-  }
-
-  async addTrade(id: string, trade: AccumulationTrade): Promise<void> {
-    await this.enqueue(id, async () => {
-      const entry = this.requireEntry(id);
-      await this.refreshIfChanged(entry);
-      entry.plan.trades = [...entry.plan.trades, trade];
-      await this.persist(entry);
-    });
-  }
-
-  async updateTrade(id: string, trade: AccumulationTrade): Promise<void> {
-    await this.enqueue(id, async () => {
-      const entry = this.requireEntry(id);
-      await this.refreshIfChanged(entry);
-      entry.plan.trades = entry.plan.trades.map((item) => (item.id === trade.id ? trade : item));
-      await this.persist(entry);
-    });
-  }
-
-  async deleteTrade(id: string, tradeId: string): Promise<void> {
-    await this.enqueue(id, async () => {
-      const entry = this.requireEntry(id);
-      await this.refreshIfChanged(entry);
-      entry.plan.trades = entry.plan.trades.filter((item) => item.id !== tradeId);
       await this.persist(entry);
     });
   }

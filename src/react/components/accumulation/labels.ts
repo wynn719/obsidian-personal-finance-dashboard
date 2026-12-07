@@ -13,7 +13,6 @@ import type {
   PlanStatus,
   StageKind,
   StageStatus,
-  TradeSide,
   TriggerMode,
 } from "../../../accumulation/types";
 
@@ -37,16 +36,9 @@ const ASSET_KEYS: Record<
 
 const STAGE_STATUS_KEYS: Record<
   StageStatus,
-  | "acc.stage.status.pending"
-  | "acc.stage.status.triggered"
-  | "acc.stage.status.partial"
-  | "acc.stage.status.completed"
-  | "acc.stage.status.skipped"
-  | "acc.stage.status.voided"
+  "acc.stage.status.pending" | "acc.stage.status.completed" | "acc.stage.status.skipped" | "acc.stage.status.voided"
 > = {
   pending: "acc.stage.status.pending",
-  triggered: "acc.stage.status.triggered",
-  partial: "acc.stage.status.partial",
   completed: "acc.stage.status.completed",
   skipped: "acc.stage.status.skipped",
   voided: "acc.stage.status.voided",
@@ -76,15 +68,9 @@ const TRIGGER_MODE_KEYS: Record<TriggerMode, "acc.stage.mode.drop" | "acc.stage.
   target: "acc.stage.mode.target",
 };
 
-const TRADE_SIDE_KEYS: Record<TradeSide, "acc.trade.side.buy" | "acc.trade.side.sell"> = {
-  buy: "acc.trade.side.buy",
-  sell: "acc.trade.side.sell",
-};
-
 export const marketLabel = (market: AccMarket): string => t(MARKET_KEYS[market]);
 export const assetTypeLabel = (type: AccAssetType): string => t(ASSET_KEYS[type]);
 export const stageStatusLabel = (status: StageStatus): string => t(STAGE_STATUS_KEYS[status]);
 export const planStatusLabel = (status: PlanStatus): string => t(PLAN_STATUS_KEYS[status]);
 export const stageKindLabel = (kind: StageKind): string => t(STAGE_KIND_KEYS[kind]);
 export const triggerModeLabel = (mode: TriggerMode): string => t(TRIGGER_MODE_KEYS[mode]);
-export const tradeSideLabel = (side: TradeSide): string => t(TRADE_SIDE_KEYS[side]);

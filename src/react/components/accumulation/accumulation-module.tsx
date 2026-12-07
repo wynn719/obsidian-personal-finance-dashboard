@@ -8,7 +8,6 @@ import type { FxHolding } from "../../../accumulation/calc";
 import type {
   AccCurrency,
   AccumulationPlan,
-  AccumulationTrade,
   PlanListFilter,
   PlanSortKey,
 } from "../../../accumulation/types";
@@ -40,7 +39,6 @@ interface AccumulationModuleProps {
   onOpenPlan: (planId: string) => void;
   onBack: () => void;
   onEditPlan: (plan: AccumulationPlan) => void;
-  onOpenTrade: (planId: string, trade?: AccumulationTrade) => void;
   onCreate: () => void;
 }
 
@@ -64,7 +62,6 @@ export function AccumulationModule({
   onOpenPlan,
   onBack,
   onEditPlan,
-  onOpenTrade,
   onCreate,
 }: AccumulationModuleProps) {
   const { plans, brokenPlans } = useAccumulationData(store);
@@ -99,7 +96,6 @@ export function AccumulationModule({
           maskNumbers={maskNumbers}
           premiums={premiums}
           onEditPlan={onEditPlan}
-          onOpenTrade={onOpenTrade}
           onBack={onBack}
         />
       </div>

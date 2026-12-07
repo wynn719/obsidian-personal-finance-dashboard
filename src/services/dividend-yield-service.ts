@@ -4,7 +4,7 @@ import { fetchQuotes } from "./quote-service";
 import { roundAmount } from "../shared/money";
 
 /**
- * 9 只 A 股跟踪池的 TTM 股息率服务。
+ * 10 只 A 股跟踪池的 TTM 股息率服务。
  *
  * 数据源：
  *   1. 分红记录 — 东方财富 RPT_SHAREBONUS_DET 接口（一次批量 in 查询）
@@ -37,6 +37,7 @@ export const DIVIDEND_YIELD_LIST: DividendTrackStock[] = [
   { name: "大秦铁路", code: "601006" },
   { name: "长江电力", code: "600900" },
   { name: "贵州茅台", code: "600519" },
+  { name: "中国神华", code: "601088" },
 ];
 
 const EM_API = "https://datacenter-web.eastmoney.com/api/data/v1/get";
@@ -154,7 +155,7 @@ export function priceAtYield(
   return roundAmount(ttmPerShare / (yieldPct / 100));
 }
 
-/** 拉取全部分红记录 + 现价，计算 9 只股票的 TTM 股息率 */
+/** 拉取全部分红记录 + 现价，计算 10 只股票的 TTM 股息率 */
 export async function fetchDividendYields(): Promise<{
   rows: DividendYieldRow[];
   failed: string[];

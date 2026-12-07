@@ -1,4 +1,4 @@
-import { formatCents, formatPct, formatPrice } from "../../../accumulation/money";
+import { formatCents, formatPrice } from "../../../accumulation/money";
 import type {
   AccAssetType,
   AccMarket,
@@ -10,7 +10,6 @@ import type {
 import { t } from "../../../i18n";
 import { Icon } from "../../infra/icon";
 import { FormPage } from "../../forms/form-page";
-import { CardChip, CardHeader, CardIconButton } from "../common/card-header";
 import { DataTable, type Column } from "../common/data-table";
 import { PageAction } from "../common/page-actions";
 import { AccBadge } from "./accumulation-badge";
@@ -34,13 +33,11 @@ const ALL = "all" as const;
 const MARKETS: AccMarket[] = ["CN", "HK", "US", "OTHER"];
 const ASSET_TYPES: AccAssetType[] = ["stock", "etf", "fund", "bond", "other"];
 const STATUSES: PlanStatus[] = ["pending", "active", "completed", "archived"];
-const SORTS: PlanSortKey[] = ["pnl", "usage", "updatedAt", "nextTrigger"];
+const SORTS: PlanSortKey[] = ["progress", "updatedAt"];
 
-const SORT_KEYS: Record<PlanSortKey, "acc.sort.pnl" | "acc.sort.usage" | "acc.sort.updatedAt" | "acc.sort.nextTrigger"> = {
-  pnl: "acc.sort.pnl",
-  usage: "acc.sort.usage",
+const SORT_KEYS: Record<PlanSortKey, "acc.sort.progress" | "acc.sort.updatedAt"> = {
+  progress: "acc.sort.progress",
   updatedAt: "acc.sort.updatedAt",
-  nextTrigger: "acc.sort.nextTrigger",
 };
 
 const STATUS_LABEL_KEYS: Record<
@@ -94,52 +91,16 @@ export function AccumulationList({
       cell: (row) => assetTypeLabel(row.plan.assetType),
     },
     {
-      key: "price",
-      header: t("acc.list.col.price"),
+      key: "budget",
+      header: t("acc.list.col.budget"),
       numeric: true,
-      cell: (row) =>
-        row.plan.currentPrice > 0
-          ? mask(formatPrice(row.plan.currentPrice))
-          : "—",
+      cell: (row) => mask(formatCents(row.budget.totalBudgetCents)),
     },
     {
-      key: "avgCost",
-      header: t("acc.list.col.avgCost"),
+      key: "allocated",
+      header: t("acc.list.col.allocated"),
       numeric: true,
-      cell: (row) => (row.metrics.shares > 0 ? mask(formatPrice(row.metrics.avgCost, 3)) : "—"),
-    },
-    {
-      key: "invested",
-      header: t("acc.list.col.invested"),
-      numeric: true,
-      cell: (row) => mask(formatCents(row.metrics.investedCents)),
-    },
-    {
-      key: "remaining",
-      header: t("acc.list.col.remaining"),
-      numeric: true,
-      cell: (row) => (
-        <span className={row.metrics.remainingBudgetCents < 0 ? "finance-acc-over" : undefined}>
-          {mask(formatCents(row.metrics.remainingBudgetCents))}
-        </span>
-      ),
-    },
-    {
-      key: "pnl",
-      header: t("acc.list.col.pnl"),
-      numeric: true,
-      cell: (row) => {
-        const pnl = row.metrics.unrealizedPnlCents;
-        const cls = pnl > 0 ? "finance-up" : pnl < 0 ? "finance-down" : "";
-        return (
-          <span className={cls}>
-            {mask(formatCents(pnl, { sign: true }))}
-            <span className="finance-acc-pnl-rate">
-              {mask(formatPct(row.metrics.unrealizedPct))}
-            </span>
-          </span>
-        );
-      },
+      cell: (row) => mask(formatCents(row.budget.allocatedCents)),
     },
     {
       key: "progress",
@@ -157,10 +118,7 @@ export function AccumulationList({
       numeric: true,
       cell: (row) =>
         row.next ? (
-          <span
-            className="finance-acc-next-price"
-            data-reached={row.next.priceReached ? "true" : undefined}
-          >
+          <span className="finance-acc-next-price">
             {mask(formatPrice(row.next.triggerPrice))}
           </span>
         ) : (

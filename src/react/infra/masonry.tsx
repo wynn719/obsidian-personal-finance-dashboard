@@ -26,6 +26,12 @@ const MIN_COL = 460;
 
 export function Masonry({ maxCols = 3, children }: MasonryProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const rafRef = useRef(0);
+  /** 容器观察器：宽度变化只改列数，合并到下一帧再量。 */
+  const boxRoRef = useRef<ResizeObserver | null>(null);
+  /** 子项观察器：高度变化要写回行跨度，当场量、当场写，赶在绘制前。 */
+  const childRoRef = useRef<ResizeObserver | null>(null);
+  const observedRef = useRef<Set<Element>>(new Set());
 
   const layout = () => {
     const el = ref.current;
@@ -68,27 +74,64 @@ export function Masonry({ maxCols = 3, children }: MasonryProps) {
     }
   };
 
+  /**
+   * 观测对象跟着当前这批子项走。
+   *
+   * mobile ↔ full 切换时，两张市场信号卡会被 Preact 拆掉重建（mobile 多一层
+   * `.finance-market-pair`），旧节点已脱离文档。只观察挂载时那批节点，等于切回
+   * 大屏后放弃跟踪：ETF 卡从「≤3%」切到「全部」时行跨度不更新，后面的卡片就会
+   * 压在它上面。所以每次提交都按 `el.children` 重新对齐。
+   */
+  const syncObserved = () => {
+    const el = ref.current;
+    const ro = childRoRef.current;
+    if (!el || !ro) return;
+    const current = new Set<Element>(Array.from(el.children));
+    for (const node of observedRef.current) {
+      if (!current.has(node)) {
+        ro.unobserve(node);
+        observedRef.current.delete(node);
+      }
+    }
+    for (const node of current) {
+      if (observedRef.current.has(node)) continue;
+      ro.observe(node);
+      observedRef.current.add(node);
+    }
+  };
+
+  // 容器尺寸变化避开子项回调：改行跨度会让容器本身变高，同一帧里再回调就是
+  // ResizeObserver 循环告警，所以容器走 rAF；子项高度变化不能延迟一帧，否则
+  // 展开十几行的那一帧会先画成压在下一张卡上。
+  const schedule = () => {
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(layout);
+  };
+
   // 每次提交后、绘制前同步套版，避免首屏出现未排布的闪动
   useLayoutEffect(() => {
     layout();
+    syncObserved();
   });
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let raf = 0;
-    const schedule = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(layout);
-    };
-    const ro = new ResizeObserver(schedule);
-    ro.observe(el);
-    for (const child of Array.from(el.children)) ro.observe(child);
+    const boxRo = new ResizeObserver(schedule);
+    const childRo = new ResizeObserver(layout);
+    boxRoRef.current = boxRo;
+    childRoRef.current = childRo;
+    boxRo.observe(el);
+    syncObserved();
     return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
+      cancelAnimationFrame(rafRef.current);
+      boxRo.disconnect();
+      childRo.disconnect();
+      boxRoRef.current = null;
+      childRoRef.current = null;
+      observedRef.current.clear();
     };
-    // layout 只依赖 maxCols，闭包内读的都是实时 DOM，故无需其它依赖
+    // layout / schedule 只依赖 maxCols，闭包内读的都是实时 DOM，故无需其它依赖
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maxCols]);
 

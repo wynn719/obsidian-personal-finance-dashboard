@@ -334,6 +334,11 @@ importing back would create a cycle.
   `clamp(1, floor((W+16)/(MIN_COL+16)), 3)` with `MIN_COL = 460` (the allocation table's 6 columns need
   ~430 px of content). Gutters are baked into the span, so children must not set margins. `data-span`
   lets heroes span two columns when `cols >= 2`; hidden panels (`clientWidth === 0`) are skipped.
+  Container resizes are coalesced to the next frame; child resizes are written back synchronously
+  before paint (a card that grows, e.g. the ETF filter, must never overlap the card below it). The
+  observed set is re-synced on every commit because mobile ↔ full rebuilds the market-signal cards
+  (the `.finance-market-pair` wrapper) — observing only the nodes from the first render silently
+  stops tracking them.
 - **Toolbar/controls**: `.finance-btn` / `.finance-btn-small` are page/table controls, not toolbar
   actions (see `PageAction`). Focus styles, reduced motion, print styles and touch target sizes are
   part of the system — new components should consume existing tokens rather than invent values.
